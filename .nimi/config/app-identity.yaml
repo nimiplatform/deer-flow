@@ -1,0 +1,8 @@
+app_id: io.github.nimiplatform.deer-flow
+display_name: DeerFlow
+version: 2.3.0-dev
+npm_package_name: deer-flow-nimi
+cargo_package_name: deer-flow-nimi-shell
+native_bundle_identifier: ai.nimi.apps.io.github.nimiplatform.deer-flow
+package_author: Bytedance Ltd. and/or its affiliates and DeerFlow Authors
+identity_role: scaffold-generated-authoring-input

@@ -7,6 +7,7 @@ request, while startup-scoped capabilities report the runtime that actually
 started.
 """
 
+import os
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Request
@@ -123,9 +124,14 @@ async def list_features(request: Request, config: AppConfig = Depends(get_config
     browser = browser_capability(config)
     approval = getattr(config, "hitl_approval", None)
     voice = getattr(config, "voice_input", None)
+    voice_feature = VoiceInputFeature()
+    if os.environ.get("DEER_FLOW_NIMI_HOST") == "1":
+        voice_feature = VoiceInputFeature(enabled=True, max_audio_bytes=10 * 1024 * 1024, max_duration_seconds=120)
+    elif voice is not None:
+        voice_feature = VoiceInputFeature(enabled=True, max_audio_bytes=voice.max_audio_bytes, max_duration_seconds=voice.max_duration_seconds)
     subagent_batch_worker_running = bool(getattr(request.app.state, "subagent_batches_available", False))
     return FeaturesResponse(
-        voice_input=VoiceInputFeature(enabled=True, max_audio_bytes=voice.max_audio_bytes, max_duration_seconds=voice.max_duration_seconds) if voice is not None else VoiceInputFeature(),
+        voice_input=voice_feature,
         tool_approval=ToolApprovalFeature(enabled=approval.enabled, default_mode=approval.default_mode, allowed_modes=approval.allowed_modes) if approval is not None else ToolApprovalFeature(),
         run_inputs=getattr(getattr(request.app.state, "run_manager", None), "input_store", None) is not None,
         agents_api=AgentsApiFeature(enabled=config.agents_api.enabled),

@@ -1,0 +1,167 @@
+app_id: io.github.nimiplatform.deer-flow
+public_slug: deer-flow
+display_name: DeerFlow
+version: 2.3.0-dev
+profile: standalone
+manifest_role: submitted-input
+app_access:
+  - runtime.consume
+  - integration.provide
+  - integration.consume
+capability_contract_refs:
+  - text.generate
+  - image.generate
+  - video.generate
+  - music.generate
+  - audio.synthesize
+  - audio.transcribe
+required_standardized_feature_refs: []
+local_development:
+  electron:
+    renderer_origin: http://127.0.0.1:6147
+    host_source_directory: src-electron
+  web:
+    origin: https://deer-flow.localhost:4493
+    redirect_uri: https://deer-flow.localhost:4493/
+    client_id: io.github.nimiplatform.deer-flow.web.dev
+    command: pnpm run dev:web-renderer
+storage_policy:
+  kind: app-owned-os-storage
+  os_storage_disclosure:
+    - path_pattern: "%APPDATA%/DeerFlow/workspaces/"
+      purpose: DeerFlow accounts, SQLite checkpoints, projects, uploaded documents and generated files on the primary PC
+      expected_size_band: Varies with uploads and generated media, from megabytes to several gigabytes
+metadata:
+  author: Bytedance Ltd. and/or its affiliates and DeerFlow Authors
+  summary: Research questions, work with documents and keep conversations and project files in a DeerFlow workspace.
+  icon: assets/nimi/icon.png
+  homepage_url: https://github.com/nimiplatform/deer-flow
+  support_url: https://github.com/nimiplatform/deer-flow/issues
+  release_notes: docs/nimi-release-notes.md
+  storefront:
+    schema_version: 2
+    default_locale: en
+    primary_genre: ai-agents
+    secondary_genres:
+      - research-learning
+    tag_ids:
+      - research
+      - conversation
+      - text
+      - local-first
+    brand:
+      accent_color: "#506451"
+      surface_tone: dark
+    locales:
+      en:
+        display_name: DeerFlow
+        tagline: A research workspace for conversations and files
+        summary: Ask questions, organize research in projects and open files prepared by your agent on the primary PC.
+        highlights:
+          - id: follow-a-question
+            title: Work through a question
+            description: Keep follow-up questions and answers together in the same conversation.
+            showcase_id: conversation
+          - id: inspect-a-file
+            title: Inspect generated files
+            description: Open a generated document beside the conversation that produced it.
+            showcase_id: artifact
+      zh:
+        display_name: DeerFlow
+        tagline: 在同一处研究问题、追问和查看文件
+        summary: 在主 PC 上按项目整理研究资料，通过会话追问，并直接打开智能体生成的文档。
+        introduction_file: NIMI_APP.zh.md
+        highlights:
+          - id: follow-a-question
+            title: 围绕同一问题连续追问
+            description: 将问题、回答和下一步工作保留在同一会话中。
+            showcase_id: conversation
+          - id: inspect-a-file
+            title: 对照会话检查产物
+            description: 在侧栏预览生成的文档，核对内容或下载文件。
+            showcase_id: artifact
+    media:
+      capsule_wide:
+        default: assets/nimi/storefront/capsule.webp
+        alt:
+          en: DeerFlow wordmark and deer silhouette
+          zh: DeerFlow 名称与鹿形标志
+      hero_banner:
+        default: assets/nimi/storefront/hero.webp
+        alt:
+          en: DeerFlow research workspace
+          zh: DeerFlow 研究工作区
+        focal_point:
+          x: 0.72
+          y: 0.47
+      showcase:
+        - id: conversation
+          kind: poster
+          target_carrier: desktop
+          is_fictional_sample: true
+          default: assets/nimi/storefront/conversation.webp
+          title:
+            en: Create a research note
+            zh: 创建研究笔记
+          caption:
+            en: A real DeerFlow run writes a note from a conversation about tree leaves.
+            zh: 真实运行的 DeerFlow 根据树叶对话写入观察笔记。
+          alt:
+            en: Chat with a completed file-writing step and downloadable text attachment
+            zh: 对话中已执行的写入步骤和可下载的文本附件
+        - id: artifact
+          kind: poster
+          target_carrier: desktop
+          is_fictional_sample: true
+          default: assets/nimi/storefront/artifact.webp
+          title:
+            en: Read the result
+            zh: 查看文件内容
+          caption:
+            en: The workspace previews both lines of the Chinese note beside the conversation.
+            zh: 工作区在对话旁预览两行中文观察记录。
+          alt:
+            en: DeerFlow file preview showing pine and birch observations
+            zh: DeerFlow 文件预览中的青松和白桦记录
+safety_profile:
+  intended_audience: general
+  content_descriptors:
+    - unmoderated-shared-content
+  ai:
+    direct_interaction: true
+    interaction_notice: absent
+    risk_features: []
+    subject_notice: not-applicable
+    outputs:
+      - modality: text
+        exposure: publishable
+        publication_control: automatic
+        in_product_notice: absent
+        export_visible_marking: absent
+        machine_readable_marking: absent
+      - modality: image
+        exposure: publishable
+        publication_control: automatic
+        in_product_notice: absent
+        export_visible_marking: absent
+        machine_readable_marking: absent
+      - modality: audio
+        exposure: publishable
+        publication_control: automatic
+        in_product_notice: absent
+        export_visible_marking: absent
+        machine_readable_marking: absent
+      - modality: video
+        exposure: publishable
+        publication_control: automatic
+        in_product_notice: absent
+        export_visible_marking: absent
+        machine_readable_marking: absent
+  data_practices:
+    publisher_direct_external_network: true
+    telemetry: []
+    third_party_account: optional
+    user_content_sharing: public
+    commercial_features: []
+    sensitive_data_categories: []
+  high_impact_decision_uses: []

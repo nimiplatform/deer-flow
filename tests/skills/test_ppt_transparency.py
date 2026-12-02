@@ -39,7 +39,7 @@ def test_ppt_preserves_png_transparency(tmp_path, mode):
 
     plan = tmp_path / "plan.json"
     plan.write_text(
-        json.dumps({"slides": [{"title": "Transparent slide"}]}), encoding="utf-8"
+        json.dumps({"slides": [{"title": "Transparent slide", "speaker_notes": "叶片观察记录"}]}), encoding="utf-8"
     )
     output = tmp_path / "slides.pptx"
     generate_ppt = runpy.run_path(str(SCRIPT))["generate_ppt"]
@@ -55,6 +55,7 @@ def test_ppt_preserves_png_transparency(tmp_path, mode):
         "Title: Transparent slide"
         in presentation.slides[0].notes_slide.notes_text_frame.text
     )
+    assert "叶片观察记录" in presentation.slides[0].notes_slide.notes_text_frame.text
 
 
 @pytest.mark.parametrize("mode", ["RGB", "L", "P"])

@@ -1,0 +1,127 @@
+@import '@nimiplatform/kit/ui/styles.css';
+@import '@nimiplatform/kit/ui/themes/light.css';
+@import '@nimiplatform/kit/ui/themes/nimi-accent.css';
+@import 'tailwindcss' source(none);
+@source './';
+@source '../node_modules/@nimiplatform/kit/dist/**/*.{js,mjs}';
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+body {
+  color: var(--nimi-text-primary);
+  background: var(--nimi-surface-canvas);
+  font-family: system-ui, sans-serif;
+}
+.workspace-panel {
+  max-width: 56rem;
+  margin: 2rem auto;
+  padding: 0 1.5rem;
+}
+.workspace-panel h1 {
+  font:
+    2.25rem Georgia,
+    serif;
+  margin-bottom: 1rem;
+}
+.workspace-panel p {
+  margin: 0.75rem 0;
+}
+.workspace-panel > button {
+  padding: 0.5rem 1rem;
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+.workspace-panel > button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.web-workspace {
+  display: grid;
+  grid-template-columns: minmax(13rem, 18rem) 1fr;
+  max-width: 90rem;
+  min-height: 100%;
+  margin: auto;
+  background: #faf9f5;
+  color: #20201d;
+}
+.web-workspace aside {
+  padding: 1.35rem;
+  background: #f0efe9;
+  border-right: 1px solid #dddbd2;
+}
+.web-workspace section {
+  padding: clamp(1.25rem, 4vw, 4rem);
+  max-width: 64rem;
+  width: 100%;
+}
+.web-workspace h1 {
+  font:
+    2rem Georgia,
+    serif;
+  margin: 0 0 1.5rem;
+}
+.web-workspace h2 {
+  font-size: 1.35rem;
+  font-weight: 600;
+  margin: 0 0 2rem;
+}
+.web-workspace button,
+.web-workspace select,
+.web-workspace input,
+.web-workspace textarea {
+  padding: 0.55rem 0.75rem;
+  border: 1px solid #b9b7ad;
+  border-radius: 0.45rem;
+  background: white;
+}
+.web-workspace button {
+  cursor: pointer;
+}
+.web-workspace button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.web-workspace aside form,
+.web-workspace aside nav {
+  display: grid;
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+.web-workspace nav button {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.web-workspace nav button[aria-current='page'] {
+  background: #222;
+  color: #fff;
+}
+.web-workspace label,
+.web-workspace select,
+.web-workspace textarea {
+  display: block;
+  width: 100%;
+}
+.web-workspace article {
+  margin: 1rem 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.web-workspace textarea {
+  min-height: 6rem;
+  margin: 1.25rem 0 0.5rem;
+}
+@media (max-width: 700px) {
+  .web-workspace {
+    display: block;
+  }
+  .web-workspace nav {
+    max-height: 10rem;
+    overflow: auto;
+  }
+}

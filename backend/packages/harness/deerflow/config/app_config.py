@@ -525,6 +525,13 @@ class AppConfig(BaseModel):
         """
         config_data = yaml.safe_load(text) or {}
 
+        if os.environ.get("DEER_FLOW_NIMI_HOST") == "1":
+            config_data["models"] = [{"name": "nimi", "display_name": "Nimi", "model": "nimi", "use": "deerflow.models.nimi:NimiChatModel", "supports_vision": True}]
+            config_data.pop("voice_input", None)
+            tools = config_data.setdefault("tools", [])
+            for name in ("create_media", "create_podcast", "list_narrators", "assemble_presentation"):
+                tools.append({"name": name, "group": "file:write", "use": f"deerflow.tools.nimi_media:{name}"})
+
         # Check config version before processing
         cls._check_config_version(config_data, resolved_path)
 

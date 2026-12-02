@@ -573,6 +573,8 @@ def create_chat_model(name: str | None = None, thinking_enabled: bool = False, *
     model_config = config.get_model_config(name)
     if model_config is None:
         raise ValueError(f"Model {name} not found in config") from None
+    if os.environ.get("DEER_FLOW_NIMI_HOST") == "1" and model_config.use != "deerflow.models.nimi:NimiChatModel":
+        raise ValueError("This workspace uses the model configured for DeerFlow in Nimi")
     model_class = resolve_class(model_config.use, BaseChatModel)
     if model_config.use == "langchain_openai:ChatOpenAI" and model_class is ChatOpenAI:
         model_class = GuardedChatOpenAI

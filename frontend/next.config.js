@@ -19,6 +19,7 @@ const withNextra = nextra({});
 
 /** @type {import("next").NextConfig} */
 const config = {
+  distDir: process.env.DEER_FLOW_NIMI_PACKAGE === "1" ? ".next-nimi-package" : ".next",
   output:
     process.env.NEXT_CONFIG_BUILD_OUTPUT === "standalone"
       ? "standalone"

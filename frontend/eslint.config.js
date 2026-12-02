@@ -9,6 +9,7 @@ export default tseslint.config(
   {
     ignores: [
       ".next",
+      ".next-nimi-package",
       "playwright-report",
       "test-results",
       "src/components/ui/**",

@@ -2826,3 +2826,35 @@ def test_gpt6_explicit_responses_config_wins_on_custom_endpoint(monkeypatch):
 
     assert captured.get("use_responses_api") is True
     assert captured.get("output_version") == "responses/v1"
+
+
+def test_nimi_host_rejects_external_model_from_run_configuration(monkeypatch):
+    monkeypatch.setenv("DEER_FLOW_NIMI_HOST", "1")
+    with pytest.raises(ValueError, match="configured for DeerFlow in Nimi"):
+        factory_module.create_chat_model(app_config=_make_app_config([_make_model()]))
+
+
+@pytest.mark.asyncio
+async def test_nimi_requires_verified_deerflow_user_before_calling_host():
+    from deerflow.models.nimi import NimiChatModel
+    from deerflow.runtime.user_context import bind_authenticated_user
+
+    with bind_authenticated_user(None):
+        with pytest.raises(PermissionError, match="linked DeerFlow"):
+            await NimiChatModel(model="nimi").ainvoke("青松")
+
+
+def test_nimi_replays_original_tool_ids_and_chinese_results():
+    from langchain_core.messages import AIMessage, ToolMessage
+    from deerflow.models.nimi import _messages
+
+    messages = _messages(
+        [
+            HumanMessage(content="核对文件"),
+            AIMessage(content="读取中", tool_calls=[{"name": "read_file", "id": "call7", "args": {"path": "树叶.txt"}}]),
+            ToolMessage(content="青松：针叶", name="read_file", tool_call_id="call7"),
+        ]
+    )
+    assert messages[-1]["text"] == ""
+    assert [item["output"]["type"] if item["type"] == "output" else item["type"] for item in messages[-1]["turnItems"]] == ["text", "tool-call", "tool-result"]
+    assert messages[-1]["turnItems"][-1]["toolResult"] == {"toolCallId": "call7", "toolName": "read_file", "result": "青松：针叶", "isError": False}

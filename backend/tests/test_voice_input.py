@@ -260,3 +260,35 @@ def test_numeric_settings_accept_resolved_environment_strings_and_reject_boolean
     assert getattr(VoiceInputConfig.model_validate(raw), field) == value
     with pytest.raises(ValidationError):
         VoiceInputConfig.model_validate({**raw, field: True})
+
+
+def test_nimi_decodes_browser_recording_before_transcribing(monkeypatch):
+    import base64
+    import wave
+    from io import BytesIO
+
+    import av
+    import numpy as np
+    from deerflow.models import nimi
+
+    raw = BytesIO()
+    with av.open(raw, mode="w", format="webm") as container:
+        stream = container.add_stream("libopus", rate=48000)
+        stream.layout = "mono"
+        frame = av.AudioFrame.from_ndarray(np.zeros((1, 4800), dtype=np.int16), format="s16", layout="mono")
+        frame.sample_rate = 48000
+        for packet in [*stream.encode(frame), *stream.encode(None)]:
+            container.mux(packet)
+
+    async def transcribe(operation, payload):
+        assert operation == "media" and payload["audio"]["mime"] == "audio/wav"
+        with wave.open(BytesIO(base64.b64decode(payload["audio"]["data"]))) as decoded:
+            assert (decoded.getnchannels(), decoded.getframerate(), decoded.getsampwidth()) == (1, 16000, 2)
+            assert decoded.getnframes() == 1600
+        return {"text": "verified PCM"}
+
+    monkeypatch.setenv("DEER_FLOW_NIMI_HOST", "1")
+    monkeypatch.setattr(nimi, "request_host", transcribe)
+    with client_for(None) as client:
+        res = client.post("/api/voice-input/transcribe", content=raw.getvalue(), headers={"Content-Type": "audio/webm;codecs=opus"})
+    assert res.status_code == 200 and res.json()["text"] == "verified PCM"

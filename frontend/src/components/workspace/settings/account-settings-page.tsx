@@ -10,6 +10,7 @@ import { useAuth } from "@/core/auth/AuthProvider";
 import { parseAuthError } from "@/core/auth/types";
 import { useI18n } from "@/core/i18n/hooks";
 
+import { NimiAccountSection } from "./nimi-account-section";
 import { SettingsSection } from "./settings-section";
 
 export function AccountSettingsPage() {
@@ -71,6 +72,7 @@ export function AccountSettingsPage() {
 
   return (
     <div className="space-y-8">
+      {process.env.NEXT_PUBLIC_DEERFLOW_NIMI === "1" && <NimiAccountSection />}
       <SettingsSection title={t.settings.account.profileTitle}>
         <div className="space-y-2">
           <div className="grid grid-cols-[max-content_max-content] items-center gap-4">

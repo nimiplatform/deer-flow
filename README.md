@@ -14,6 +14,39 @@ https://github.com/user-attachments/assets/a8bcadc4-e040-4cf2-8fda-dd768b999c18
 > [!NOTE]
 > **DeerFlow 2.0 is a ground-up rewrite.** It shares no code with v1. If you're looking for the original Deep Research framework, it's maintained on the [`1.x` branch](https://github.com/bytedance/deer-flow/tree/main-1.x) — contributions there are still welcome. Active development has moved to 2.0.
 
+## Nimi adaptation
+
+The Windows x64 Nimi development entry uses the original Next.js workspace and Python Gateway. DeerFlow owns its users, permissions, projects and conversations. A signed-in user can explicitly link a Nimi account in **Settings → Account**.
+
+Use Node 24.22.3 or newer on the Node 24 line, pnpm 10.34.7 and Python to bootstrap the project-local uv installer. The development cohort currently resolves Nimi RC packages from the complete tarballs named in `pnpm-workspace.yaml` under `.nimi/local/packages/`.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm run prepare:workspace
+pnpm dev
+```
+
+Preparation installs locked dependencies and the Nimi media skill descriptions. The supervised development launch starts the live Next.js development server and the original Gateway on loopback. After a Home restart, use `pnpm exec nimi-app dev --list-registrations` and resume the existing DeerFlow registration with `pnpm dev -- --resume <selector>`. Stop the development launcher with Ctrl+C. Run `pnpm exec nimi-app check` and `pnpm exec nimi-app test` for the local checks and regression suites.
+
+The fork is based on upstream version `2.3.0-dev`. The optional decision providers used for risk assessment and memory classification need per-question refusal and partial-result semantics before they can move to Nimi. The linked workspace rejects those providers. [Upstream revision](https://github.com/bytedance/deer-flow/commit/c3c95fa7b5ea0bb312724bc53f9ad213098b3cb0)
+
+### Windows development acceptance
+
+The supervised `pnpm dev` session used the original DeerFlow login and a local acceptance user. Linking and unlinking, denial after unlinking, reconnecting, stopping a running turn, project uploads, and reading the same files after restarting were exercised. The agent read a Chinese attachment, reported its two values (17 and 42) and their sum (59), and created a file that reopened in the original workspace.
+
+The same session produced a 1024 × 1024 PNG, a single-slide PowerPoint with a verified Chinese speaker note, an 832 × 480 H.264 video, music, and a narrated WAV with its transcript. The real speech-recognition path accepts the browser's WebM/Opus recording and decodes it to bounded mono PCM. The user also verified a real microphone recording from the composer. The draft read "今天是星期三,我正在测试语音输入" and was left unsent. A recording of tree names produced Chinese homophones; check dictated text before sending it.
+
+The tested cohort was App Tools `0.16.0-rc.36`, SDK `0.24.0-rc.18`, Kit and its Windows native package `0.24.0-rc.31.deerflow.1`, and nimi-coding `0.7.1`. The local Kit candidate includes fix `c43389a18`; its native binary is the matching RC binary. Installation and Hosted Web acceptance are separate stages.
+
+### Deferred decision-provider support
+
+| Item | Finding |
+| --- | --- |
+| Consumers | Optional pre-tool risk assessment, memory prescreening and signal classification |
+| Current contract | DeerFlow's `AnswerSet` can carry valid answers and separate `QuestionError` records for the same batch. Nimi's typed `text.decide` result represents a complete answer set. |
+| Distinguishing case | A two-question batch returns a valid decision for the first question and a refusal for the second. Each DeerFlow consumer needs its own failure policy for the second result. |
+| Owner and disposition | Defer the Runtime `text.decide` contract and public SDK projection change. Retain the current guardrail and memory policies. The Nimi workspace rejects the legacy decision-provider transport. |
+
 ## Official Website
 
 Learn more and see **real demos** on our [**official website**](https://deerflow.tech).

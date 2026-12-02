@@ -39,6 +39,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import os
 import math
 import re
 import time
@@ -225,6 +226,8 @@ class TypeSafeClient:
     provider_label = "TypeSafe"
 
     def __init__(self, connection: TypeSafeConnection, *, transport_factory: TransportFactory | None = None) -> None:
+        if os.environ.get("DEER_FLOW_NIMI_HOST") == "1":
+            raise TypeSafeError("Per-question refusal and partial verdicts are unavailable in the Nimi workspace", cause=CAUSE_INVALID_RESPONSE)
         self._connection = connection
         self._transport_factory = transport_factory
 

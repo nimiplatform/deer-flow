@@ -1,0 +1,55 @@
+{
+  "name": "deer-flow-nimi",
+  "version": "2.3.0-dev",
+  "private": true,
+  "type": "module",
+  "description": "Nimi desktop and web carriers for DeerFlow",
+  "license": "MIT",
+  "engines": {
+    "node": ">=24.22.3 <25.0.0"
+  },
+  "packageManager": "pnpm@10.34.7",
+  "dependencies": {
+    "@nimiplatform/kit": "^0.24.0-rc.31",
+    "@nimiplatform/sdk": "^0.24.0-rc.18",
+    "http-proxy": "1.18.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.0",
+    "@nimiplatform/app-tools": "^0.16.0-rc.36",
+    "@nimiplatform/nimi-coding": "0.7.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/http-proxy": "1.17.17",
+    "@types/node": "^24.19.2",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.2.1",
+    "electron": "^45.4.1",
+    "esbuild": "^0.28.2",
+    "pngjs": "^7.0.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^6.0.3",
+    "vite": "^8.3.8",
+    "yaml": "^2.9.1"
+  },
+  "author": "Bytedance Ltd. and/or its affiliates and DeerFlow Authors",
+  "main": "dist-electron/main.js",
+  "scripts": {
+    "dev": "nimi-app dev --shell electron",
+    "dev:renderer": "vite",
+    "dev:web": "nimi-app dev --platform web",
+    "dev:web-renderer": "vite --config vite.web.config.ts",
+    "build:web:release": "vite build --config vite.web.config.ts --mode web-release",
+    "build:electron": "tsc -p tsconfig.electron.json && node scripts/bundle-electron-preload.mjs",
+    "build:electron:production": "node scripts/build-nimi-product.mjs && pnpm run build:electron && node scripts/package-electron-production.mjs",
+    "test:app": "node scripts/test-nimi-product.mjs",
+    "postinstall": "install-electron --no",
+    "dev:shell": "nimi-app dev",
+    "dev:electron": "nimi-app dev --shell electron",
+    "sync": "nimi-app sync",
+    "pack": "nimi-app pack",
+    "prepare:workspace": "node scripts/prepare-nimi-workspace.mjs"
+  }
+}

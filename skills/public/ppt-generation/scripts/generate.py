@@ -123,6 +123,9 @@ def generate_ppt(
                 for point in slide_info["key_points"]:
                     notes.append(f"  • {point}")
 
+            if slide_info.get("speaker_notes"):
+                notes.append(slide_info["speaker_notes"])
+
             if notes:
                 notes_slide = slide.notes_slide
                 text_frame = notes_slide.notes_text_frame

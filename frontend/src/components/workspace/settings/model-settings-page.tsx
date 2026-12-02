@@ -39,6 +39,7 @@ import { isStaticWebsiteOnly } from "@/core/static-mode";
 
 import { ModelCatalogDialog } from "./model-catalog-dialog";
 import { ModelConnectionFields } from "./model-connection-fields";
+import { NimiAccountSection } from "./nimi-account-section";
 import { SettingsSection } from "./settings-section";
 
 function modelManagementError(
@@ -61,6 +62,11 @@ function modelManagementError(
 }
 
 export function ModelSettingsPage() {
+  if (process.env.NEXT_PUBLIC_DEERFLOW_NIMI === "1") return <NimiAccountSection />;
+  return <ManagedModelSettingsPage />;
+}
+
+function ManagedModelSettingsPage() {
   const { user } = useAuth();
   const { t } = useI18n();
   const text = t.settings.models;

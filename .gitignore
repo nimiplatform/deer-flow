@@ -71,3 +71,12 @@ config.yaml.bak
 
 # Monocle agent-observability trace output (local file exporter)
 .monocle/
+
+# Local Nimi development and build outputs
+/.nimi/local/
+/node_modules/
+/dist/
+/dist-web/
+/dist-electron-package/
+/dist-electron/
+/frontend/.next-nimi-package/

@@ -256,6 +256,8 @@ class ManagedModelStore:
 def merge_managed_models(config: AppConfig) -> AppConfig:
     """Return a fresh effective snapshot on changes; never mutate an active run."""
     global _cache
+    if os.environ.get("DEER_FLOW_NIMI_HOST") == "1":
+        return config
     store = ManagedModelStore()
     signature = (str(store.path), get_config_signature(store.path), get_config_signature(store.key_path))
     if signature[1] is None:

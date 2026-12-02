@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import os
 from collections.abc import AsyncGenerator
 from contextlib import ExitStack, asynccontextmanager, suppress
 from typing import Any
@@ -1376,7 +1377,8 @@ This gateway provides runtime endpoints for agent runs plus custom endpoints for
     # Models API is mounted at /api/models
     from app.gateway.routers import managed_models
 
-    app.include_router(managed_models.router)
+    if os.environ.get("DEER_FLOW_NIMI_HOST") != "1":
+        app.include_router(managed_models.router)
     app.include_router(models.router)
 
     # Features API is mounted at /api/features
