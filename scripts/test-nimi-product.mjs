@@ -1,7 +1,8 @@
 import { backend, frontend, pnpm, prepareDependencies, run } from './nimi-dependencies.mjs';
 
 const python = prepareDependencies('test');
-pnpm(['exec', 'tsc', '--noEmit', '-p', 'tsconfig.electron.json']);
+pnpm(['exec', 'tsc', '-p', 'tsconfig.electron.json', '--outDir', '.nimi/local/test-electron']);
+run(process.execPath, ['--experimental-test-module-mocks', '--test', 'tests/workspace-host.test.mjs']);
 pnpm(['exec', 'tsc', '--noEmit', '-p', 'tsconfig.json']);
 pnpm(['exec', 'rstest', 'run'], frontend);
 run(

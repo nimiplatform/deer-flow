@@ -17,6 +17,7 @@ export function createWorkspaceHost(appRoot: string, packaged: boolean, showAcco
   let window: BrowserWindow | undefined;
   let pendingChange = false;
   let starting: ReturnType<typeof startWorkspace> | undefined;
+  let providerSession: AbortSignal | undefined;
   const data = path.join(
     app.getPath('appData'),
     'DeerFlow',
@@ -54,11 +55,30 @@ export function createWorkspaceHost(appRoot: string, packaged: boolean, showAcco
           );
         },
         lifetime.signal,
-      ).catch((error) => {
+      ).then((site) => {
+        site.signal.throwIfAborted();
+        site.signal.addEventListener('abort', () => {
+          starting = undefined;
+          providerSession = undefined;
+          if (window && !window.isDestroyed()) window.destroy();
+          window = undefined;
+        }, { once: true });
+        return site;
+      }).catch((error) => {
         starting = undefined;
         throw error;
       });
-    return starting;
+    return starting.then((site) => {
+      site.signal.throwIfAborted();
+      if (current && providerSession !== hostSession.signal) {
+        providerSession = hostSession.signal;
+        const signal = AbortSignal.any([hostSession.signal, site.signal]);
+        void serveProjects(current, site, signal, () => association.signal).catch((error) => {
+          if (!signal.aborted) process.stderr.write('[deerflow-projects] ' + String(error) + '\n');
+        });
+      }
+      return site;
+    });
   }
   async function open() {
     const site = await workspace();
@@ -123,14 +143,9 @@ export function createWorkspaceHost(appRoot: string, packaged: boolean, showAcco
     invalidate();
     current = services;
     const signal = hostSession.signal;
-    void workspace()
-      .then((site) => {
-        signal.throwIfAborted();
-        return serveProjects(services, site, signal, () => association.signal);
-      })
-      .catch((error) => {
-        if (!signal.aborted) process.stderr.write('[deerflow-projects] ' + String(error) + '\n');
-      });
+    void workspace().catch((error) => {
+      if (!signal.aborted) process.stderr.write('[deerflow-projects] ' + String(error) + '\n');
+    });
   }
   async function change(link: boolean) {
     if (!current || pendingChange) throw new Error('Nimi account operation unavailable');

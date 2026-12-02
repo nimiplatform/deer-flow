@@ -49,6 +49,7 @@ export async function startWorkspace(
   turn: ModelTurn,
   signal: AbortSignal,
 ) {
+  signal.throwIfAborted();
   const frontend = packaged ? path.join(root, 'renderer') : path.join(root, 'frontend');
   const serverFile = packaged
     ? path.join(frontend, 'server.js')
@@ -64,8 +65,15 @@ export async function startWorkspace(
     shell.closeAllConnections();
     shell.close();
   };
-  shell.listen(0, '127.0.0.1');
-  await once(shell, 'listening');
+  const transfers = await mkdtemp(path.join(app.getPath('temp'), 'deerflow-transfer-'));
+  try {
+    signal.throwIfAborted();
+    shell.listen(0, '127.0.0.1');
+    await once(shell, 'listening');
+  } catch (error) {
+    await rm(transfers, { recursive: true, force: true });
+    throw error;
+  }
   const address = shell.address();
   if (!address || typeof address === 'string') throw new Error('No address for the DeerFlow workspace');
   const origin = 'http://127.0.0.1:' + address.port;
@@ -73,7 +81,6 @@ export async function startWorkspace(
     ? path.join(root, 'python/python.exe')
     : path.join(root, 'backend/.venv/Scripts/python.exe');
   const env = childEnvironment();
-  const transfers = await mkdtemp(path.join(app.getPath('temp'), 'deerflow-transfer-'));
   const gateway = spawn(python, ['-m', 'app.nimi_gateway'], {
     cwd: path.join(root, 'backend'),
     windowsHide: true,
@@ -97,7 +104,17 @@ export async function startWorkspace(
     },
   });
   const pending = new Map<string, AbortController>();
+  const stopped = new AbortController();
+  let reportReady!: (port: number) => void, reportError!: (cause: unknown) => void;
+  const started = new Promise<number>((resolve, reject) => {
+    reportReady = resolve;
+    reportError = reject;
+  });
   const cleanup = () => {
+    if (stopped.signal.aborted) return;
+    stopped.abort();
+    reportError(signal.reason ?? new Error('DeerFlow workspace stopped during startup'));
+    signal.removeEventListener('abort', cleanup);
     for (const call of pending.values()) call.abort();
     pending.clear();
     stopShell();
@@ -107,13 +124,8 @@ export async function startWorkspace(
   gateway.stderr.on('data', (bytes) => process.stderr.write(bytes));
   gateway.stdout.setEncoding('utf8');
   const lines = createInterface({ input: gateway.stdout });
-  let reportReady!: (port: number) => void, reportError!: (error: Error) => void;
-  const started = new Promise<number>((resolve, reject) => {
-    reportReady = resolve;
-    reportError = reject;
-  });
   gateway.once('error', reportError);
-  gateway.once('exit', () => {
+  gateway.once('close', () => {
     reportError(new Error('DeerFlow Gateway exited'));
     cleanup();
     void rm(transfers, { recursive: true, force: true }).catch((error) =>
@@ -159,15 +171,17 @@ export async function startWorkspace(
         )
         .finally(() => pending.delete(packet.id));
     } catch (error) {
-      reportError(error as Error);
+      reportError(error);
       cleanup();
     }
   });
   try {
+    if (signal.aborted) cleanup();
     const port = await started;
     signal.throwIfAborted();
     const backend = 'http://127.0.0.1:' + port;
     const nextPort = await loopbackPort();
+    stopped.signal.throwIfAborted();
     const nextOrigin = 'http://127.0.0.1:' + nextPort;
     const nextEnv = {
       ...env,
@@ -235,7 +249,10 @@ export async function startWorkspace(
           signal: AbortSignal.any([signal, AbortSignal.timeout(2500)]),
         });
         await res.body?.cancel();
-        if (res.ok) return { origin, backend };
+        if (res.ok) {
+          stopped.signal.throwIfAborted();
+          return { origin, backend, signal: stopped.signal };
+        }
       } catch {
         signal.throwIfAborted();
       }
