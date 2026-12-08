@@ -64,7 +64,7 @@ export async function serveProjects(
   const api = services.integration;
   const target = await api.registerProvider({
     integrationId: workspaceIntegration,
-    displayName: 'DeerFlow workspace',
+    displayName: 'DeerFlow research workspace',
     skill:
       'Use the linked DeerFlow account on the primary PC to read projects and conversations and submit or stop an explicitly requested turn.',
     operations: operations.map(([name, displayName, input, output, effect]) => ({

@@ -38,7 +38,7 @@ export function createWorkspaceHost(appRoot: string, packaged: boolean, showAcco
           await verifyLinkedOwner(services, await workspace(), owner, captured);
           captured.throwIfAborted();
           if (call.operation === 'narrators') {
-            const options = await services.aiConfig.listOptions({ kind: 'preset-voices' });
+            const options = await services.aiConfig.listOptions({ kind: 'preset-voices', slotId: 'speech' });
             captured.throwIfAborted();
             if (options.kind !== 'preset-voices') throw new Error('Voice catalog unavailable');
             return {

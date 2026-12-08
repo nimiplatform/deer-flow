@@ -1,4 +1,4 @@
-export const workspaceIntegration = 'io.github.nimiplatform.deer-flow.workspace';
+export const workspaceIntegration = 'io.github.nimiplatform.deer-flow.workspace.v2';
 export type WorkspaceOperation =
   | 'deerflow.projects.list'
   | 'deerflow.projects.create'

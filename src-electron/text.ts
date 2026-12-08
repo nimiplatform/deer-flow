@@ -40,12 +40,15 @@ export async function generateText(
 ) {
   const turn = await prepareTurn(services, input, signal);
   if (!onText) {
-    const result = await services.ai.scenario.execute({ ...turn, type: 'text-generate' }, { signal });
+    const result = await services.ai.scenario.execute(
+      { ...turn, type: 'text-generate' },
+      { signal, selection: { slotId: 'main' } },
+    );
     signal.throwIfAborted();
     if (result.output.type !== 'text-generate') throw new Error('Unexpected Nimi text result');
     return result.output;
   }
-  const stream = await services.ai.text.streamTurn(turn);
+  const stream = await services.ai.text.streamTurn({ ...turn, selection: { slotId: 'main' } });
   let closing: Promise<void> | undefined;
   const cancel = () => {
     closing ??= stream.cancel();

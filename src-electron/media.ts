@@ -29,6 +29,14 @@ export type MediaRequest = {
   audio?: Source;
 };
 
+const MEDIA_SLOT_ID: Record<MediaRequest['kind'], string> = {
+  image: 'image',
+  video: 'video',
+  music: 'music',
+  speech: 'speech',
+  transcription: 'transcribe',
+};
+
 export async function generateMedia(
   services: NimiElectronAppBusinessServices,
   media: MediaRequest,
@@ -57,11 +65,15 @@ export async function generateMedia(
         aspectRatio: media.aspectRatio ?? '',
         quality: '',
         style: '',
-        referenceImages: [],
-        referenceImageArtifactId: '',
-        ...(refs.length && { referenceImageArtifactIds: refs }),
-        mask: '',
-        responseFormat: '',
+        ...(refs.length
+          ? {
+              inputs: refs.map((artifactId) => ({
+                role: 'reference' as const,
+                mediaKind: 'image' as const,
+                ref: { artifactId },
+              })),
+            }
+          : {}),
       };
       break;
     case 'video':
@@ -70,12 +82,16 @@ export async function generateMedia(
         prompt: media.prompt,
         negativePrompt: '',
         mode: refs.length === 0 ? 't2v' : refs.length === 1 ? 'i2v-first-frame' : 'i2v-reference',
-        content: refs.map((artifactId) => ({
-          type: 'artifact-ref',
-          role: refs.length === 1 ? 'first-frame' : 'reference-image',
-          artifactId,
+        inputs: refs.map((artifactId) => ({
+          role: refs.length === 1 ? ('first_frame' as const) : ('reference' as const),
+          mediaKind: 'image' as const,
+          ref: { artifactId },
         })),
-        options: { resolution: media.size ?? '', ratio: media.aspectRatio ?? '', durationSec: media.seconds },
+        options: {
+          resolution: media.size ?? '',
+          ratio: media.aspectRatio ?? '',
+          ...(media.seconds !== undefined ? { durationSeconds: media.seconds } : {}),
+        },
       };
       break;
     case 'music':
@@ -99,24 +115,34 @@ export async function generateMedia(
         voiceRenderHints: null,
       };
       break;
-    case 'transcription':
+    case 'transcription': {
       if (!media.audio) throw new Error('Missing recording');
+      const mimeType = ['audio/wav', 'audio/mpeg', 'audio/flac'].includes(media.audio.mime)
+        ? (media.audio.mime as 'audio/wav' | 'audio/mpeg' | 'audio/flac')
+        : 'audio/wav';
+      signal.throwIfAborted();
+      const uploadedAudio = await services.ai.artifacts.upload({
+        bytes: Buffer.from(media.audio.data, 'base64'),
+        mimeType,
+      });
       spec = {
         type: 'speech-transcribe',
-        mimeType: media.audio.mime,
+        mimeType: uploadedAudio.mimeType,
         language: media.language ?? '',
         prompt: '',
         responseFormat: 'text',
-        audioSource: { type: 'bytes', bytes: Buffer.from(media.audio.data, 'base64') },
+        inputs: [{ role: 'source', mediaKind: 'audio', ref: { artifactId: uploadedAudio.artifactId } }],
       };
       break;
+    }
     default:
       throw new Error('Unknown DeerFlow media action');
   }
   signal.throwIfAborted();
-  const { job } = await services.ai.scenarioJobs.submit(spec);
+  const slotId = MEDIA_SLOT_ID[media.kind];
+  const { job } = await services.ai.scenarioJobs.submit(spec, { selection: { slotId } });
   const observation = {
-    runtime: { ai: createNimiLocalAppRuntimeScenarioJobClient(services.ai) },
+    runtime: { ai: createNimiLocalAppRuntimeScenarioJobClient(services.ai, { selection: { slotId } }) },
     jobId: job.jobId,
     signal,
     cancelSignal: signal,
