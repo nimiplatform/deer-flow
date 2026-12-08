@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import type { NimiAppScope } from '@nimiplatform/kit/core/app-session';
+import Markdown from 'react-markdown';
+import type { NimiAppScope, NimiShellElement } from '@nimiplatform/app-shell';
+import appIcon from '../assets/nimi/icon.png';
 import {
   workspaceIntegration,
   type WorkspaceOperation,
@@ -12,6 +14,17 @@ type Run = { runId: string; status: string };
 const live = (status: string) => ['pending', 'running', 'queued'].includes(status);
 const zh = navigator.language.startsWith('zh');
 const label = (en: string, cn: string) => (zh ? cn : en);
+const runLabels: Record<string, string> = {
+  pending: label('Starting', '正在启动'),
+  queued: label('Queued', '排队中'),
+  running: label('Working', '正在处理'),
+  success: label('Completed', '已完成'),
+  error: label('Failed', '未成功'),
+  failed: label('Failed', '未成功'),
+  interrupted: label('Interrupted', '已中断'),
+  cancelled: label('Stopped', '已停止'),
+};
+const titleOf = (row: Row) => (row.name === row.id ? label('Untitled conversation', '未命名对话') : row.name);
 
 async function call<T>(
   scope: NimiAppScope,
@@ -48,7 +61,13 @@ async function call<T>(
   return JSON.parse(result.resultJson) as T;
 }
 
-export function WebWorkspace({ scope }: { scope: NimiAppScope | null }) {
+export function WebWorkspace({
+  scope,
+  shell,
+}: {
+  scope: NimiAppScope | null;
+  shell: NimiShellElement | null;
+}) {
   const [projects, setProjects] = useState<Row[]>([]);
   const [threads, setThreads] = useState<Row[]>([]);
   const [projectId, setProject] = useState('');
@@ -96,8 +115,10 @@ export function WebWorkspace({ scope }: { scope: NimiAppScope | null }) {
         if (run && live(run.status)) {
           const next = await call<Run>(current, 'deerflow.runs.status', { threadId, runId: run.runId });
           if (!mounted || current.signal.aborted) return;
-          if (next.status !== run.status) setRun(next);
-          else timer = setTimeout(() => void read(current), 1000);
+          if (next.status !== run.status) {
+            setRun(next);
+            if (!live(next.status)) setRefresh((n) => n + 1);
+          } else timer = setTimeout(() => void read(current), 1000);
         }
       } catch (e) {
         if (mounted && !current.signal.aborted) setError(e instanceof Error ? e.message : String(e));
@@ -128,137 +149,191 @@ export function WebWorkspace({ scope }: { scope: NimiAppScope | null }) {
     setMessages([]);
     setRun(null);
   }
+  const selected = threads.find((t) => t.id === threadId);
+  const openModels = () => shell?.openModelDrawer('main');
   return (
-    <main className="web-workspace">
-      <aside>
-        <h1>DeerFlow</h1>
-        <label>
-          {label('Project', '项目')}
-          <select
-            value={projectId}
-            disabled={busy || active}
-            onChange={(event) => {
-              setProject(event.target.value);
-              selectThread('');
+    <div className="deer-web">
+      <header className="deer-topbar">
+        <div className="deer-wordmark">
+          <img src={appIcon} alt="" />
+          DeerFlow
+        </div>
+        <div className="deer-actions">
+          <nimi-model-pill slot-id="main" />
+          <button className="deer-settings" type="button" disabled={!scope} onClick={openModels}>
+            {label('Model settings', '模型设置')}
+          </button>
+          <nimi-status-pill variant="pill" align="end" />
+        </div>
+      </header>
+      <main className="web-workspace">
+        <aside>
+          <h1>{label('Workspace', '工作区')}</h1>
+          <label>
+            {label('Project', '项目')}
+            <select
+              value={projectId}
+              disabled={!scope || busy || active}
+              onChange={(event) => {
+                setProject(event.target.value);
+                selectThread('');
+              }}
+            >
+              <option value="">{label('All conversations', '全部会话')}</option>
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void act(async (current) => {
+                const row = await call<{ id: string }>(current, 'deerflow.projects.create', {
+                  name: projectName.trim(),
+                });
+                setProjectName('');
+                setProject(row.id);
+                selectThread('');
+                setRefresh((n) => n + 1);
+              });
             }}
           >
-            <option value="">{label('All conversations', '全部会话')}</option>
-            {projects.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
+            <input
+              aria-label={label('Project name', '项目名称')}
+              placeholder={label('Project name', '项目名称')}
+              maxLength={128}
+              value={projectName}
+              onChange={(e) => setProjectName(e.target.value)}
+            />
+            <button disabled={!scope || busy || active || !projectName.trim()}>
+              {label('Create project', '创建项目')}
+            </button>
+          </form>
+          <button type="button" disabled={!scope || busy || active} onClick={() => selectThread('')}>
+            {label('New conversation', '新对话')}
+          </button>
+          <nav aria-label={label('Conversations', '会话')}>
+            {threads.map((t) => (
+              <button
+                type="button"
+                disabled={!scope || busy || active}
+                key={t.id}
+                aria-current={threadId === t.id ? 'page' : undefined}
+                onClick={() => selectThread(t.id)}
+              >
+                {titleOf(t)}
+              </button>
             ))}
-          </select>
-        </label>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void act(async (current) => {
-              const row = await call<{ id: string }>(current, 'deerflow.projects.create', {
-                name: projectName.trim(),
-              });
-              setProjectName('');
-              setProject(row.id);
-              selectThread('');
-              setRefresh((n) => n + 1);
-            });
-          }}
-        >
-          <input
-            aria-label={label('Project name', '项目名称')}
-            placeholder={label('Project name', '项目名称')}
-            maxLength={128}
-            value={projectName}
-            onChange={(e) => setProjectName(e.target.value)}
-          />
-          <button disabled={!scope || busy || active || !projectName.trim()}>
-            {label('Create project', '创建项目')}
-          </button>
-        </form>
-        <button disabled={busy || active} onClick={() => selectThread('')}>
-          {label('New conversation', '新对话')}
-        </button>
-        <nav aria-label={label('Conversations', '会话')}>
-          {threads.map((t) => (
-            <button
-              disabled={busy || active}
-              key={t.id}
-              aria-current={threadId === t.id ? 'page' : undefined}
-              onClick={() => selectThread(t.id)}
-            >
-              {t.name}
-            </button>
-          ))}
-        </nav>
-      </aside>
-      <section>
-        <h2>{threads.find((t) => t.id === threadId)?.name || label('New conversation', '新对话')}</h2>
-        {!scope && (
-          <p role="status">
-            {label('Reconnect to your primary PC to continue.', '重新连接主 PC 后可继续。')}
-          </p>
-        )}
-        {error && <p role="alert">{error}</p>}
-        {messages.map((m, i) => (
-          <article key={i}>
-            <strong>{m.role === 'user' ? label('You', '你') : 'DeerFlow'}</strong>
-            <p>{m.text}</p>
-          </article>
-        ))}
-        {run && (
-          <p role="status">
-            {label('Run status', '任务状态')} · {run.status}
-          </p>
-        )}
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void act(async (current) => {
-              const text = draft.trim();
-              let id = threadId;
-              if (!id) {
-                id = (
-                  await call<{ id: string }>(
-                    current,
-                    'deerflow.threads.create',
-                    projectId ? { projectId } : {},
-                  )
-                ).id;
-                selectThread(id);
-              }
-              const started = await call<Run>(current, 'deerflow.runs.send', { threadId: id, text });
-              setRun(started);
-              setDraft('');
-              setRefresh((n) => n + 1);
-            });
-          }}
-        >
-          <textarea
-            aria-label={label('Message', '消息')}
-            placeholder={label('Message DeerFlow', '向 DeerFlow 提问')}
-            value={draft}
-            maxLength={8192}
-            onChange={(e) => setDraft(e.target.value)}
-          />
-          <button disabled={!scope || busy || active || !draft.trim()}>
-            {label('Send to DeerFlow', '发送给 DeerFlow')}
-          </button>
-          {active && run && (
-            <button
-              type="button"
-              disabled={!scope || busy}
-              onClick={() =>
-                void act(async (current) => {
-                  await call(current, 'deerflow.runs.cancel', { threadId, runId: run.runId });
-                  setRefresh((n) => n + 1);
-                })
-              }
-            >
-              {label('Stop', '停止')}
-            </button>
+          </nav>
+        </aside>
+        <section>
+          <h2>{selected ? titleOf(selected) : label('New conversation', '新对话')}</h2>
+          {!scope && (
+            <p role="status">
+              {label('Reconnect to your primary PC to continue.', '重新连接主 PC 后可继续。')}
+            </p>
           )}
-        </form>
-      </section>
-    </main>
+          {error && (
+            <div className="deer-error" role="alert">
+              <p>{error}</p>
+              <button type="button" disabled={!scope || busy} onClick={() => setRefresh((n) => n + 1)}>
+                {label('Retry', '重试')}
+              </button>
+              <button type="button" disabled={!scope} onClick={openModels}>
+                {label('Model settings', '模型设置')}
+              </button>
+            </div>
+          )}
+          {messages.map((m, i) => (
+            <article key={i}>
+              <strong>{m.role === 'user' ? label('You', '你') : 'DeerFlow'}</strong>
+              <div className="deer-message">
+                {m.role === 'assistant' ? (
+                  <Markdown
+                    skipHtml
+                    components={{
+                      a: ({ href, children }) =>
+                        href && /^https?:\/\//i.test(href) ? (
+                          <a href={href} target="_blank" rel="noreferrer">
+                            {children}
+                          </a>
+                        ) : (
+                          <>{children}</>
+                        ),
+                      img: ({ alt }) => <>{alt}</>,
+                    }}
+                  >
+                    {m.text}
+                  </Markdown>
+                ) : (
+                  <p>{m.text}</p>
+                )}
+              </div>
+            </article>
+          ))}
+          {run && (
+            <p role="status">
+              {runLabels[run.status] || run.status}
+              {['failed', 'error'].includes(run.status) && (
+                <button type="button" disabled={!scope} onClick={openModels}>
+                  {label('Model settings', '模型设置')}
+                </button>
+              )}
+            </p>
+          )}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void act(async (current) => {
+                const text = draft.trim();
+                let id = threadId;
+                if (!id) {
+                  id = (
+                    await call<{ id: string }>(
+                      current,
+                      'deerflow.threads.create',
+                      projectId ? { projectId } : {},
+                    )
+                  ).id;
+                  selectThread(id);
+                }
+                const started = await call<Run>(current, 'deerflow.runs.send', { threadId: id, text });
+                setRun(started);
+                setDraft('');
+                setRefresh((n) => n + 1);
+              });
+            }}
+          >
+            <textarea
+              aria-label={label('Message', '消息')}
+              placeholder={label('Message DeerFlow', '向 DeerFlow 提问')}
+              value={draft}
+              maxLength={8192}
+              onChange={(e) => setDraft(e.target.value)}
+            />
+            <button disabled={!scope || busy || active || !draft.trim()}>
+              {label('Send to DeerFlow', '发送给 DeerFlow')}
+            </button>
+            {active && run && (
+              <button
+                type="button"
+                disabled={!scope || busy}
+                onClick={() =>
+                  void act(async (current) => {
+                    await call(current, 'deerflow.runs.cancel', { threadId, runId: run.runId });
+                    setRefresh((n) => n + 1);
+                  })
+                }
+              >
+                {label('Stop', '停止')}
+              </button>
+            )}
+          </form>
+        </section>
+      </main>
+    </div>
   );
 }

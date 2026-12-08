@@ -1,43 +1,86 @@
-import { WebWorkspace } from './web-workspace.js';
+import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createWebNimiAppSession, type NimiRemoteAppConfig } from '@nimiplatform/kit/auth/app/web';
-import { NimiAppSessionProvider, NimiAppAccessGate, NimiConnectionDock } from '@nimiplatform/kit/auth/app';
-
-import { NimiThemeProvider, TooltipProvider } from '@nimiplatform/kit/ui';
+import {
+  waitForNimiShell,
+  type NimiAppScope,
+  type NimiShellElement,
+} from '@nimiplatform/app-shell';
+import { WebWorkspace } from './web-workspace.js';
 import './styles.css';
 
-declare const __NIMI_APP_WEB_CONFIG__: NimiRemoteAppConfig;
 const language = navigator.language.startsWith('zh') ? 'zh' : 'en';
+document.documentElement.lang = language;
 
-const session = createWebNimiAppSession({ ...__NIMI_APP_WEB_CONFIG__, language });
+const REVOCATION_REASON_CODES = new Set([
+  'RUNTIME_CLIENT_SOURCE_PAUSED',
+  'RUNTIME_CLIENT_NOT_ADMITTED',
+  'SOURCE_NOT_ALLOWED',
+  'RUNTIME_CLIENT_CONTEXT_INVALID',
+  'PRIMARY_RUNTIME_BINDING_CHANGED',
+  'RUNTIME_CLIENT_SOURCE_CHANGED',
+]);
+
+function WebAppFrame() {
+  const [shell, setShell] = useState<NimiShellElement | null>(null);
+  const [scope, setScope] = useState<NimiAppScope | null>(null);
+  const [viewKey, setViewKey] = useState('signed-out-0');
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let cleanup: (() => void) | null = null;
+    let resetSeq = 0;
+
+    void waitForNimiShell({ signal: controller.signal })
+      .then((element) => {
+        if (controller.signal.aborted) return;
+        setShell(element);
+        const resetView = () => {
+          setScope(null);
+          setViewKey((prev) => (prev.startsWith('signed-out-') ? prev : `signed-out-${++resetSeq}`));
+        };
+        const sync = () => {
+          const snap = element.snapshot;
+          const revoked = Boolean(snap?.pendingRevocation)
+            || REVOCATION_REASON_CODES.has(snap?.issue?.reasonCode ?? '')
+            || snap?.identity?.status !== 'signed-in';
+          const nextViewKey = revoked ? null : (snap?.webView?.viewKey ?? null);
+          if (!nextViewKey) {
+            resetView();
+            return;
+          }
+          const nextScope = snap.runtime.status === 'connected'
+            ? (element.scope ?? snap.runtime.scope)
+            : (snap.webView?.scope ?? null);
+          setScope(nextScope);
+          setViewKey(nextViewKey);
+        };
+        sync();
+        element.addEventListener('nimi:ready', sync);
+        element.addEventListener('nimi:scope-change', sync);
+        element.addEventListener('nimi:state-change', sync);
+        element.addEventListener('nimi:revoked', resetView);
+        cleanup = () => {
+          element.removeEventListener('nimi:ready', sync);
+          element.removeEventListener('nimi:scope-change', sync);
+          element.removeEventListener('nimi:state-change', sync);
+          element.removeEventListener('nimi:revoked', resetView);
+        };
+      })
+      .catch(() => undefined);
+
+    return () => {
+      controller.abort();
+      cleanup?.();
+    };
+  }, []);
+
+  return <WebWorkspace key={viewKey} scope={scope} shell={shell} />;
+}
 
 const root = createRoot(document.getElementById('root')!);
-root.render(
-  <NimiThemeProvider accentPack="nimi-accent">
-    <TooltipProvider>
-      <NimiAppSessionProvider session={session}>
-        <NimiAppAccessGate
-          title="DeerFlow"
-          language={language}
-          retainWebView
-          externalAccountControl
-          webApp={{
-            description:
-              language === 'zh'
-                ? '首次请在主 PC 登录 DeerFlow 并关联 Nimi。这里使用已关联的 Nimi 账号返回该工作区。'
-                : 'First sign in to DeerFlow on your primary PC and link Nimi. Use that linked Nimi account here to return to the same workspace.',
-          }}
-        >
-          {(view) => <WebWorkspace key={view.viewKey} scope={view.scope} />}
-        </NimiAppAccessGate>
-        <NimiConnectionDock language={language} />
-      </NimiAppSessionProvider>
-    </TooltipProvider>
-  </NimiThemeProvider>,
-);
-void session.start();
-if (import.meta.hot)
+root.render(<WebAppFrame />);
+if (import.meta.hot) {
   import.meta.hot.dispose(() => {
     root.unmount();
-    session.dispose();
   });
+}

@@ -1,9 +1,27 @@
-@import '@nimiplatform/kit/ui/styles.css';
-@import '@nimiplatform/kit/ui/themes/light.css';
-@import '@nimiplatform/kit/ui/themes/nimi-accent.css';
-@import 'tailwindcss' source(none);
-@source './';
-@source '../node_modules/@nimiplatform/kit/dist/**/*.{js,mjs}';
+:root {
+  color-scheme: light dark;
+  --deer-canvas: #f8faf8;
+  --deer-card: #ffffff;
+  --deer-fg: #141a16;
+  --deer-fg-muted: #4b554e;
+  --deer-border: #cbd5cf;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --deer-canvas: #111513;
+    --deer-card: #181e1b;
+    --deer-fg: #eef2ef;
+    --deer-fg-muted: #a1aca4;
+    --deer-border: #2c3731;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
 
 html,
 body,
@@ -12,116 +30,238 @@ body,
   margin: 0;
 }
 body {
-  color: var(--nimi-text-primary);
-  background: var(--nimi-surface-canvas);
+  color: var(--deer-fg);
+  background: var(--deer-canvas);
   font-family: system-ui, sans-serif;
 }
+.deer-desktop {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
 .workspace-panel {
+  flex: 1;
+  width: 100%;
   max-width: 56rem;
-  margin: 2rem auto;
-  padding: 0 1.5rem;
+  margin: 0 auto;
+  padding: 2rem 1.5rem;
+  overflow: auto;
 }
 .workspace-panel h1 {
   font:
     2.25rem Georgia,
     serif;
-  margin-bottom: 1rem;
+  margin: 0 0 1rem;
+}
+.workspace-panel h2 {
+  font:
+    600 1.2rem Georgia,
+    serif;
+  margin: 1.5rem 0 0.75rem;
 }
 .workspace-panel p {
   margin: 0.75rem 0;
+  color: var(--deer-fg-muted);
 }
-.workspace-panel > button {
+.workspace-panel button {
   padding: 0.5rem 1rem;
-  border: 1px solid currentColor;
+  border: 1px solid var(--deer-border);
   border-radius: 0.5rem;
+  background: var(--deer-card);
+  color: var(--deer-fg);
+  font: inherit;
   cursor: pointer;
 }
-.workspace-panel > button:disabled {
+.workspace-panel button:disabled {
   opacity: 0.55;
   cursor: default;
 }
+.deer-link-section {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--deer-border);
+}
+.deer-model-slots {
+  margin-top: 1.25rem;
+}
+.deer-slot-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
 
-.web-workspace {
-  display: grid;
-  grid-template-columns: minmax(13rem, 18rem) 1fr;
-  max-width: 90rem;
+/* Web companion */
+.deer-web {
+  color: var(--deer-fg);
+  background: var(--deer-canvas);
   min-height: 100%;
-  margin: auto;
-  background: #faf9f5;
-  color: #20201d;
 }
-.web-workspace aside {
-  padding: 1.35rem;
-  background: #f0efe9;
-  border-right: 1px solid #dddbd2;
+.deer-topbar,
+.deer-actions,
+.deer-wordmark {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
 }
-.web-workspace section {
-  padding: clamp(1.25rem, 4vw, 4rem);
-  max-width: 64rem;
-  width: 100%;
+.deer-topbar {
+  justify-content: space-between;
+  padding: 0.65rem clamp(1rem, 3vw, 2.5rem);
+  border-bottom: 1px solid var(--deer-border);
+  flex-wrap: wrap;
 }
-.web-workspace h1 {
+.deer-actions {
+  flex-wrap: wrap;
+}
+.deer-wordmark {
   font:
-    2rem Georgia,
+    600 1.3rem Georgia,
     serif;
-  margin: 0 0 1.5rem;
+  letter-spacing: -0.02em;
 }
-.web-workspace h2 {
-  font-size: 1.35rem;
-  font-weight: 600;
-  margin: 0 0 2rem;
-}
-.web-workspace button,
-.web-workspace select,
-.web-workspace input,
-.web-workspace textarea {
-  padding: 0.55rem 0.75rem;
-  border: 1px solid #b9b7ad;
+.deer-wordmark img {
+  width: 2rem;
+  height: 2rem;
   border-radius: 0.45rem;
-  background: white;
 }
+.deer-settings,
+.web-workspace :is(button, select, input, textarea) {
+  border: 1px solid var(--deer-border);
+  border-radius: 0.5rem;
+  background: var(--deer-card);
+  color: inherit;
+  padding: 0.5rem 0.7rem;
+  font: inherit;
+}
+.deer-settings,
 .web-workspace button {
   cursor: pointer;
 }
+.deer-settings:disabled,
 .web-workspace button:disabled {
   opacity: 0.55;
   cursor: default;
 }
-.web-workspace aside form,
-.web-workspace aside nav {
+.deer-settings:focus-visible,
+.workspace-panel :focus-visible,
+.web-workspace :focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.web-workspace h1,
+.web-workspace h2 {
+  font:
+    600 1.45rem Georgia,
+    serif;
+  margin: 0 0 1rem;
+}
+.web-workspace {
   display: grid;
-  gap: 0.5rem;
-  margin: 1rem 0;
+  grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr);
+  max-width: 90rem;
+  margin: auto;
+}
+.web-workspace aside {
+  min-width: 0;
+  padding: 1.3rem;
+  border-right: 1px solid var(--deer-border);
+}
+.web-workspace section {
+  padding: clamp(1rem, 3vw, 3rem);
+  min-width: 0;
+  width: 100%;
+  max-width: 63rem;
+}
+.web-workspace aside form,
+.web-workspace nav {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0.8rem 0;
+}
+.web-workspace nav {
+  max-height: 49vh;
+  overflow: auto;
 }
 .web-workspace nav button {
   text-align: left;
-  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
 }
-.web-workspace nav button[aria-current='page'] {
-  background: #222;
-  color: #fff;
+.web-workspace nav button[aria-current='page'],
+.web-workspace section form button:first-of-type {
+  background: #355647;
+  color: white;
 }
 .web-workspace label,
 .web-workspace select,
+.web-workspace input,
 .web-workspace textarea {
   display: block;
   width: 100%;
+  min-width: 0;
 }
 .web-workspace article {
-  margin: 1rem 0;
-  white-space: pre-wrap;
+  padding: 0.8rem 0;
   overflow-wrap: anywhere;
+}
+.web-workspace article strong {
+  font-size: 0.88rem;
 }
 .web-workspace textarea {
   min-height: 6rem;
-  margin: 1.25rem 0 0.5rem;
+  margin: 1rem 0 0.5rem;
+  resize: vertical;
 }
-@media (max-width: 700px) {
+.deer-error {
+  padding: 0.8rem;
+  border: 1px solid var(--deer-border);
+  border-radius: 0.5rem;
+}
+.deer-error button {
+  margin: 0.45rem 0.35rem 0 0;
+}
+@media (max-width: 800px) {
+  .web-workspace {
+    grid-template-columns: minmax(10rem, 12rem) minmax(0, 1fr);
+  }
+  .web-workspace aside {
+    padding: 1rem 0.65rem;
+  }
+}
+@media (max-width: 620px) {
   .web-workspace {
     display: block;
   }
-  .web-workspace nav {
-    max-height: 10rem;
-    overflow: auto;
+  .web-workspace aside {
+    border-right: 0;
+    border-bottom: 1px solid var(--deer-border);
   }
+  .web-workspace nav {
+    max-height: 7rem;
+  }
+}
+
+.deer-message p {
+  margin: 0.4rem 0;
+}
+.deer-message ul,
+.deer-message ol {
+  margin: 0.45rem 0;
+  padding-inline-start: 1.4rem;
+}
+.deer-message ul {
+  list-style: disc;
+}
+.deer-message ol {
+  list-style: decimal;
+}
+.deer-message pre {
+  overflow-x: auto;
+}
+.deer-message a {
+  text-decoration: underline;
+}
+.deer-message code {
+  font-family: ui-monospace, monospace;
+  font-size: 0.92em;
 }
