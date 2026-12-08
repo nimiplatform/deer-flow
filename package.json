@@ -43,6 +43,7 @@
     "dev:renderer": "vite",
     "dev:web": "nimi-app dev --platform web",
     "dev:web-renderer": "vite --config vite.web.config.ts",
+    "build:web": "vite build --config vite.web.config.ts",
     "build:web:release": "vite build --config vite.web.config.ts --mode web-release",
     "build:electron": "tsc -p tsconfig.electron.json && node scripts/bundle-electron-preload.mjs",
     "build:electron:production": "node scripts/build-nimi-product.mjs && pnpm run build:electron && node scripts/package-electron-production.mjs",
