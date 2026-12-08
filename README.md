@@ -18,7 +18,7 @@ https://github.com/user-attachments/assets/a8bcadc4-e040-4cf2-8fda-dd768b999c18
 
 The Windows x64 Nimi development entry uses the original Next.js workspace and Python Gateway. DeerFlow owns its users, permissions, projects and conversations. A signed-in user can explicitly link a Nimi account in **Settings → Account**.
 
-Use Node 24.22.3 or newer on the Node 24 line, pnpm 10.34.7 and Python to bootstrap the project-local uv installer. The development cohort currently resolves Nimi RC packages from the complete tarballs named in `pnpm-workspace.yaml` under `.nimi/local/packages/`.
+Use Node 24.22.3 or newer on the Node 24 line, pnpm 10.34.7 and Python to bootstrap the project-local uv installer. The development cohort currently resolves Nimi RC packages from the complete tarballs named in `pnpm-workspace.yaml` under the Nimi checkout’s `.nimi/local/pc-wave-tarballs/` directory. Start the native provider first, then run `pnpm exec nimi-app dev --platform web` for the Web companion and open the printed App URL.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -28,7 +28,7 @@ pnpm dev
 
 Preparation installs locked dependencies and the Nimi media skill descriptions. The supervised development launch starts the live Next.js development server and the original Gateway on loopback. After a Home restart, use `pnpm exec nimi-app dev --list-registrations` and resume the existing DeerFlow registration with `pnpm dev -- --resume <selector>`. Stop the development launcher with Ctrl+C. Run `pnpm exec nimi-app check` and `pnpm exec nimi-app test` for the local checks and regression suites.
 
-The fork is based on upstream version `2.3.0-dev`. The optional decision providers used for risk assessment and memory classification need per-question refusal and partial-result semantics before they can move to Nimi. The linked workspace rejects those providers. [Upstream revision](https://github.com/bytedance/deer-flow/commit/c3c95fa7b5ea0bb312724bc53f9ad213098b3cb0)
+The fork retains the upstream `2.3.0-dev` development baseline and incorporates [upstream release v2.2.0](https://github.com/bytedance/deer-flow/releases/tag/v2.2.0) at `58fc5bd5b8`. The optional decision providers used for risk assessment and memory classification need per-question refusal and partial-result semantics before they can move to Nimi. The linked workspace rejects those providers. [Upstream revision](https://github.com/bytedance/deer-flow/commit/c3c95fa7b5ea0bb312724bc53f9ad213098b3cb0)
 
 ### Windows development acceptance
 
@@ -36,7 +36,7 @@ The supervised `pnpm dev` session used the original DeerFlow login and a local a
 
 The same session produced a 1024 × 1024 PNG, a single-slide PowerPoint with a verified Chinese speaker note, an 832 × 480 H.264 video, music, and a narrated WAV with its transcript. The real speech-recognition path accepts the browser's WebM/Opus recording and decodes it to bounded mono PCM. The user also verified a real microphone recording from the composer. The draft read "今天是星期三,我正在测试语音输入" and was left unsent. A recording of tree names produced Chinese homophones; check dictated text before sending it.
 
-The tested cohort was App Tools `0.16.0-rc.36`, SDK `0.24.0-rc.18`, Kit and its Windows native package `0.24.0-rc.31.deerflow.1`, and nimi-coding `0.7.1`. The local Kit candidate includes fix `c43389a18`; its native binary is the matching RC binary. Installation and Hosted Web acceptance are separate stages.
+The local cohort uses the same-machine WebRTC development build of App Tools `0.16.0-rc.36`, SDK `0.24.0-rc.19`, Kit and its Windows native package `0.24.0-rc.31`, and nimi-coding `0.7.1`. Installation and Hosted Web acceptance are separate stages.
 
 ### Deferred decision-provider support
 

@@ -1,21 +1,55 @@
+schema_version: 2
 app_id: io.github.nimiplatform.deer-flow
 public_slug: deer-flow
-display_name: DeerFlow
-version: 2.3.0-dev
 profile: standalone
 manifest_role: submitted-input
+carriers:
+  - native
+  - web
+surface_tone: auto
+access_mode: auth-required
+locales:
+  en:
+    display_name: DeerFlow
+    summary: Ask questions, organize research in projects and open files prepared by your agent on the primary PC.
+  zh:
+    display_name: DeerFlow
+    summary: 在主 PC 上按项目整理研究资料，通过会话追问，并直接打开智能体生成的文档。
 app_access:
   - runtime.consume
   - integration.provide
   - integration.consume
-capability_contract_refs:
-  - text.generate
-  - image.generate
-  - video.generate
-  - music.generate
-  - audio.synthesize
-  - audio.transcribe
-required_standardized_feature_refs: []
+ai_slots:
+  - slot_id: main
+    capability_contract: text.generate
+    label: Chat & Agent
+    description: Primary text generation model with tool support for research conversations.
+    required: true
+  - slot_id: image
+    capability_contract: image.generate
+    label: Image Generation
+    description: Optional model for generating images in agent workflows.
+    required: false
+  - slot_id: video
+    capability_contract: video.generate
+    label: Video Generation
+    description: Optional model for generating video clips in agent workflows.
+    required: false
+  - slot_id: music
+    capability_contract: music.generate
+    label: Music Generation
+    description: Optional model for generating music tracks.
+    required: false
+  - slot_id: speech
+    capability_contract: audio.synthesize
+    label: Speech Synthesis
+    description: Optional speech model and narrator voice for audio and podcast output.
+    required: false
+  - slot_id: transcribe
+    capability_contract: audio.transcribe
+    label: Speech Transcription
+    description: Optional model for transcribing voice input.
+    required: false
 local_development:
   electron:
     renderer_origin: http://127.0.0.1:6147
@@ -31,9 +65,17 @@ storage_policy:
     - path_pattern: "%APPDATA%/DeerFlow/workspaces/"
       purpose: DeerFlow accounts, SQLite checkpoints, projects, uploaded documents and generated files on the primary PC
       expected_size_band: Varies with uploads and generated media, from megabytes to several gigabytes
+build:
+  output_dir: dist-web
+  build_command: pnpm run build:web:release
+  test_command: pnpm run test:app
+  targets:
+    windows-x86_64:
+      payload_path: dist-electron-package/deer-flow-nimi-shell-win32-x64
+      runtime_entry: payload/deer-flow-nimi-shell.exe
+      build_command: pnpm run build:electron:production
 metadata:
   author: Bytedance Ltd. and/or its affiliates and DeerFlow Authors
-  summary: Research questions, work with documents and keep conversations and project files in a DeerFlow workspace.
   icon: assets/nimi/icon.png
   homepage_url: https://github.com/nimiplatform/deer-flow
   support_url: https://github.com/nimiplatform/deer-flow/issues
@@ -54,9 +96,7 @@ metadata:
       surface_tone: dark
     locales:
       en:
-        display_name: DeerFlow
         tagline: A research workspace for conversations and files
-        summary: Ask questions, organize research in projects and open files prepared by your agent on the primary PC.
         highlights:
           - id: follow-a-question
             title: Work through a question
@@ -67,9 +107,7 @@ metadata:
             description: Open a generated document beside the conversation that produced it.
             showcase_id: artifact
       zh:
-        display_name: DeerFlow
         tagline: 在同一处研究问题、追问和查看文件
-        summary: 在主 PC 上按项目整理研究资料，通过会话追问，并直接打开智能体生成的文档。
         introduction_file: NIMI_APP.zh.md
         highlights:
           - id: follow-a-question
@@ -87,14 +125,28 @@ metadata:
           en: DeerFlow wordmark and deer silhouette
           zh: DeerFlow 名称与鹿形标志
       hero_banner:
-        default: assets/nimi/storefront/hero.webp
+        default: assets/nimi/storefront/hero-deer.webp
         alt:
-          en: DeerFlow research workspace
-          zh: DeerFlow 研究工作区
+          en: Pale deer silhouette on a deep green field
+          zh: 深绿色背景右侧的浅色鹿形轮廓
         focal_point:
-          x: 0.72
-          y: 0.47
+          x: 0.78
+          y: 0.5
       showcase:
+        - id: web-report
+          kind: poster
+          target_carrier: hosted-web
+          is_fictional_sample: true
+          default: assets/nimi/storefront/web-report.webp
+          title:
+            en: Read back a project report
+            zh: 读回项目报告
+          caption:
+            en: The browser conversation writes desktop-check.txt on the primary PC and reads back the four recorded test counts.
+            zh: 网页对话在主 PC 生成 desktop-check.txt，再从文件读回四项测试统计。
+          alt:
+            en: A DeerFlow project conversation showing 4,079 frontend tests, 297 Python tests, one host test, and a total of 4,377.
+            zh: DeerFlow 项目对话显示前端 4079 项、Python 297 项、宿主 1 项，合计 4377 项。
         - id: conversation
           kind: poster
           target_carrier: desktop

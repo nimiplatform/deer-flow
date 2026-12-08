@@ -9,6 +9,12 @@ Use DeerFlow to research a question, organize sources in projects, and produce f
 3. Select a text model that supports tools. Configure image, video, music, speech or transcription separately when you need them.
 4. Start a conversation inside a project. Open a returned attachment to preview it. PowerPoint and podcast requests can produce downloadable files. For a named speaker, choose a voice offered by the configured speech model.
 
+## Continue in the browser
+
+Keep DeerFlow open on your primary PC and sign in to the web companion with the linked Nimi account. In Home, allow the project, conversation and message actions you want to use. Select a project or create one, then send a question. You can ask DeerFlow to write a report and read it back in the same conversation. Open the desktop workspace to preview or download the original file.
+
+Open **Model settings** in the top bar to change this App’s models. A connection interruption keeps your unsent message on screen. Use the connection control to reconnect or sign out. Your saved projects and conversations remain on the primary PC.
+
 ## Accounts, files and models
 
 DeerFlow keeps its accounts, projects, SQLite conversation history, uploads and outputs on the primary PC. Windows development and installed workspaces use separate directories under `%APPDATA%/DeerFlow/workspaces/`. The development workspace is `development` and the installed workspace is `installed`.
