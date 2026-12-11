@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import Markdown from 'react-markdown';
-import type { NimiAppScope, NimiShellElement } from '@nimiplatform/app-shell';
+import type { NimiAppScope } from '@nimiplatform/app-shell';
 import appIcon from '../assets/nimi/icon.png';
 import {
   workspaceIntegration,
@@ -61,13 +61,7 @@ async function call<T>(
   return JSON.parse(result.resultJson) as T;
 }
 
-export function WebWorkspace({
-  scope,
-  shell,
-}: {
-  scope: NimiAppScope | null;
-  shell: NimiShellElement | null;
-}) {
+export function WebWorkspace({ scope }: { scope: NimiAppScope | null }) {
   const [projects, setProjects] = useState<Row[]>([]);
   const [threads, setThreads] = useState<Row[]>([]);
   const [projectId, setProject] = useState('');
@@ -150,20 +144,12 @@ export function WebWorkspace({
     setRun(null);
   }
   const selected = threads.find((t) => t.id === threadId);
-  const openModels = () => shell?.openModelDrawer('main');
   return (
     <div className="deer-web">
       <header className="deer-topbar">
         <div className="deer-wordmark">
           <img src={appIcon} alt="" />
           DeerFlow
-        </div>
-        <div className="deer-actions">
-          <nimi-model-pill slot-id="main" />
-          <button className="deer-settings" type="button" disabled={!scope} onClick={openModels}>
-            {label('Model settings', '模型设置')}
-          </button>
-          <nimi-status-pill variant="pill" align="end" />
         </div>
       </header>
       <main className="web-workspace">
@@ -242,9 +228,6 @@ export function WebWorkspace({
               <button type="button" disabled={!scope || busy} onClick={() => setRefresh((n) => n + 1)}>
                 {label('Retry', '重试')}
               </button>
-              <button type="button" disabled={!scope} onClick={openModels}>
-                {label('Model settings', '模型设置')}
-              </button>
             </div>
           )}
           {messages.map((m, i) => (
@@ -278,9 +261,7 @@ export function WebWorkspace({
             <p role="status">
               {runLabels[run.status] || run.status}
               {['failed', 'error'].includes(run.status) && (
-                <button type="button" disabled={!scope} onClick={openModels}>
-                  {label('Model settings', '模型设置')}
-                </button>
+                <> · {label('Open this conversation on your PC to review the failed step.', '在主电脑打开此对话，查看失败的步骤。')}</>
               )}
             </p>
           )}

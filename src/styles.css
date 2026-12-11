@@ -53,12 +53,6 @@ body {
     serif;
   margin: 0 0 1rem;
 }
-.workspace-panel h2 {
-  font:
-    600 1.2rem Georgia,
-    serif;
-  margin: 1.5rem 0 0.75rem;
-}
 .workspace-panel p {
   margin: 0.75rem 0;
   color: var(--deer-fg-muted);
@@ -81,15 +75,6 @@ body {
   padding-top: 1rem;
   border-top: 1px solid var(--deer-border);
 }
-.deer-model-slots {
-  margin-top: 1.25rem;
-}
-.deer-slot-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.65rem;
-}
-
 /* Web companion */
 .deer-web {
   color: var(--deer-fg);
@@ -97,7 +82,6 @@ body {
   min-height: 100%;
 }
 .deer-topbar,
-.deer-actions,
 .deer-wordmark {
   display: flex;
   align-items: center;
@@ -107,9 +91,6 @@ body {
   justify-content: space-between;
   padding: 0.65rem clamp(1rem, 3vw, 2.5rem);
   border-bottom: 1px solid var(--deer-border);
-  flex-wrap: wrap;
-}
-.deer-actions {
   flex-wrap: wrap;
 }
 .deer-wordmark {
@@ -123,7 +104,6 @@ body {
   height: 2rem;
   border-radius: 0.45rem;
 }
-.deer-settings,
 .web-workspace :is(button, select, input, textarea) {
   border: 1px solid var(--deer-border);
   border-radius: 0.5rem;
@@ -132,16 +112,13 @@ body {
   padding: 0.5rem 0.7rem;
   font: inherit;
 }
-.deer-settings,
 .web-workspace button {
   cursor: pointer;
 }
-.deer-settings:disabled,
 .web-workspace button:disabled {
   opacity: 0.55;
   cursor: default;
 }
-.deer-settings:focus-visible,
 .workspace-panel :focus-visible,
 .web-workspace :focus-visible {
   outline: 2px solid currentColor;

@@ -9,7 +9,6 @@ import {
   type NimiAppScope,
   type NimiShellBootstrap,
 } from '@nimiplatform/app-shell/runtime';
-import appIcon from '../assets/nimi/icon.png';
 import './styles.css';
 
 declare const __DEERFLOW_DESKTOP_BOOTSTRAP__: NimiShellBootstrap;
@@ -100,17 +99,8 @@ function Account() {
 
   return (
     <div className="deer-desktop">
-      <header className="deer-topbar">
-        <div className="deer-wordmark">
-          <img src={appIcon} alt="" />
-          DeerFlow
-        </div>
-        <div className="deer-actions">
-          <nimi-status-pill variant="pill" align="end" />
-        </div>
-      </header>
       <main className="workspace-panel">
-        <h1>DeerFlow</h1>
+        <h1>{zh ? 'DeerFlow 账号' : 'DeerFlow account'}</h1>
         <button type="button" disabled={busy} onClick={() => void action('deerflow.workspace.open')}>
           {zh ? '打开 DeerFlow 工作区' : 'Open DeerFlow workspace'}
         </button>
@@ -125,9 +115,13 @@ function Account() {
         {status?.currentUser && scope && (
           <section className="deer-link-section">
             <p>
-              {zh
-                ? '关联后，可以通过 Nimi 使用模型，并从网页访问你在主 PC 上的项目。'
-                : 'Linking enables Nimi models and lets the web companion access projects on your primary PC.'}
+              {status.linked
+                ? (zh
+                  ? '已关联。点击窗口侧边的 Nimi 按钮选择模型。解除关联会停止网页端访问此工作区。'
+                  : 'Linked. Choose models with the Nimi button at the edge of this window. Unlinking stops web access to this workspace.')
+                : (zh
+                  ? '关联后，DeerFlow 可使用你选择的模型。网页端还需要你在 Home 中允许项目访问。'
+                  : 'Link to use your selected models in DeerFlow. Web access to projects also needs your approval in Home.')}
             </p>
             <button
               type="button"
@@ -144,19 +138,6 @@ function Account() {
                   ? '关联当前 Nimi 账号'
                   : 'Link current Nimi account'}
             </button>
-            {status.linked && (
-              <div className="deer-model-slots" aria-label={zh ? '模型配置' : 'Model settings'}>
-                <h2>{zh ? '模型配置' : 'Models'}</h2>
-                <div className="deer-slot-grid">
-                  <nimi-model-pill slot-id="main" />
-                  <nimi-model-pill slot-id="image" />
-                  <nimi-model-pill slot-id="video" />
-                  <nimi-model-pill slot-id="music" />
-                  <nimi-model-pill slot-id="speech" />
-                  <nimi-model-pill slot-id="transcribe" />
-                </div>
-              </div>
-            )}
           </section>
         )}
       </main>

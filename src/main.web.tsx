@@ -3,7 +3,6 @@ import { createRoot } from 'react-dom/client';
 import {
   waitForNimiShell,
   type NimiAppScope,
-  type NimiShellElement,
 } from '@nimiplatform/app-shell';
 import { WebWorkspace } from './web-workspace.js';
 import './styles.css';
@@ -21,7 +20,6 @@ const REVOCATION_REASON_CODES = new Set([
 ]);
 
 function WebAppFrame() {
-  const [shell, setShell] = useState<NimiShellElement | null>(null);
   const [scope, setScope] = useState<NimiAppScope | null>(null);
   const [viewKey, setViewKey] = useState('signed-out-0');
 
@@ -33,7 +31,6 @@ function WebAppFrame() {
     void waitForNimiShell({ signal: controller.signal })
       .then((element) => {
         if (controller.signal.aborted) return;
-        setShell(element);
         const resetView = () => {
           setScope(null);
           setViewKey((prev) => (prev.startsWith('signed-out-') ? prev : `signed-out-${++resetSeq}`));
@@ -74,7 +71,7 @@ function WebAppFrame() {
     };
   }, []);
 
-  return <WebWorkspace key={viewKey} scope={scope} shell={shell} />;
+  return <WebWorkspace key={viewKey} scope={scope} />;
 }
 
 const root = createRoot(document.getElementById('root')!);
