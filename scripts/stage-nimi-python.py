@@ -14,6 +14,13 @@ if not target.is_relative_to((root / ".nimi/local/build").resolve()) or target.e
     raise SystemExit("Expected a new staging directory inside this project's build area")
 if sys.platform != "win32" or sys.prefix == sys.base_prefix:
     raise SystemExit("Use the Windows DeerFlow backend virtual environment")
+# Dependency filenames can exceed MAX_PATH in a valid Windows checkout.
+target_name = str(target)
+if not target_name.startswith("\\\\?\\"):
+    if target_name.startswith("\\\\"):
+        target_name = "UNC\\" + target_name[2:]
+    target = Path("\\\\?\\" + target_name)
+
 source = Path(sys.base_prefix)
 if not (source / "python312.dll").is_file():
     raise SystemExit("The DeerFlow lock requires the portable Windows Python 3.12 distribution")

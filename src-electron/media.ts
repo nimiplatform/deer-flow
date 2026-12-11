@@ -48,9 +48,10 @@ export async function generateMedia(
     if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(image.mime))
       throw new Error('Unsupported reference image');
     signal.throwIfAborted();
-    const result = await services.ai.artifacts.upload({
-      bytes: Buffer.from(image.data, 'base64'),
+    const result = await services.ai.artifacts.uploadStream({
+      body: Buffer.from(image.data, 'base64'),
       mimeType: image.mime as 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif',
+      signal,
     });
     refs.push(result.artifactId);
   }
@@ -121,9 +122,10 @@ export async function generateMedia(
         ? (media.audio.mime as 'audio/wav' | 'audio/mpeg' | 'audio/flac')
         : 'audio/wav';
       signal.throwIfAborted();
-      const uploadedAudio = await services.ai.artifacts.upload({
-        bytes: Buffer.from(media.audio.data, 'base64'),
+      const uploadedAudio = await services.ai.artifacts.uploadStream({
+        body: Buffer.from(media.audio.data, 'base64'),
         mimeType,
+        signal,
       });
       spec = {
         type: 'speech-transcribe',

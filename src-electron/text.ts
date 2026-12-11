@@ -23,7 +23,7 @@ async function prepareTurn(services: Services, input: NimiLocalAppTextTurnInput,
       if (!data) throw new Error('Invalid image attachment');
       const mimeType = data[1] as 'image/jpeg' | 'image/png' | 'image/webp' | 'image/gif';
       signal.throwIfAborted();
-      const result = await services.ai.artifacts.upload({ mimeType, bytes: Buffer.from(data[2]!, 'base64') });
+      const result = await services.ai.artifacts.uploadStream({ mimeType, body: Buffer.from(data[2]!, 'base64'), signal });
       parts.push({ type: 'artifact-ref', artifactId: result.artifactId, mediaType: mimeType });
     }
     messages.push({ ...message, parts });

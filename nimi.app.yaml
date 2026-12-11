@@ -108,7 +108,6 @@ metadata:
             showcase_id: artifact
       zh:
         tagline: 在同一处研究问题、追问和查看文件
-        introduction_file: NIMI_APP.zh.md
         highlights:
           - id: follow-a-question
             title: 围绕同一问题连续追问
