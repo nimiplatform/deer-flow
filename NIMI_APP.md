@@ -5,8 +5,8 @@ Use DeerFlow to research a question, organize sources in projects, and produce f
 ## Get started on your PC
 
 1. Open the DeerFlow workspace and sign in to DeerFlow. A new workspace first asks you to create its administrator.
-2. In DeerFlow, open **Settings → Account → Manage Nimi account and models**. Choose **Link current Nimi account**.
-3. In the account window, use the Nimi button at the edge of the window to select a text model that supports tools. Configure image, video, music, speech or transcription separately when you need them.
+2. In DeerFlow, open **Settings → Account → Manage Nimi account and models**. In the separate account window, choose **Link current Nimi account**.
+3. Use the Nimi button at the edge of the account window to select a text model that supports tools. Configure image, video, music, speech or transcription separately when you need them.
 4. Start a conversation inside a project. Open a returned attachment to preview it. PowerPoint and podcast requests can produce downloadable files. For a named speaker, choose a voice offered by the configured speech model.
 
 ## Continue in the browser

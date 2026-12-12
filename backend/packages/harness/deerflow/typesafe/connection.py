@@ -134,6 +134,8 @@ def resolve_connection(
     configures; it is validated here so a malformed value cannot become a per-request URL error.
     ``provider_label`` names that backend in construction-time diagnostics.
     """
+    if os.environ.get("DEER_FLOW_NIMI_HOST") == "1":
+        raise ValueError(f"{configuration_source} cannot use a direct decision service in Nimi. Disable this provider or use the standalone deployment.")
     if not isinstance(endpoint_path, str) or not endpoint_path.startswith("/"):
         raise ValueError("endpoint_path must be an absolute request path such as '/v1/systemone'")
     override = _configured(settings)

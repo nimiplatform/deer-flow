@@ -40,6 +40,7 @@ const productionRendererUrl = pathToFileURL(path.join(appRoot, 'dist', 'index.ht
 const developmentRendererUrl = readDevelopmentRendererUrl();
 const rendererUrl = developmentRendererUrl || productionRendererUrl;
 const allowedRendererUrls = [rendererUrl];
+let accountWindow: BrowserWindow | undefined;
 let resettingRenderer = false;
 let quitting = false;
 
@@ -56,15 +57,11 @@ const chromeHost = createNimiElectronAppChromeHost({
 });
 registerNimiElectronAppAssetProtocolScheme(protocol);
 
-void app.whenReady().then(async () => {
+void app.whenReady().then(() => {
   if (process.platform === 'darwin' && !IS_PRODUCTION_BUNDLE && windowIcon) app.dock?.setIcon(windowIcon);
-  const workspaceHost = createWorkspaceHost(appRoot, IS_PRODUCTION_BUNDLE, () => {
-    const settings = BrowserWindow.getAllWindows().find(window => isAllowedElectronRendererUrl(window.webContents.getURL(), allowedRendererUrls));
-    if (settings) { settings.show(); settings.focus(); }
-    else void createMainWindow();
-  });
+  const workspaceHost = createWorkspaceHost(appRoot, IS_PRODUCTION_BUNDLE, showAccount);
   app.once('before-quit', workspaceHost.close);
-  registerNimiElectronAppBridge({
+  const bridge = registerNimiElectronAppBridge({
     chromeHost,
     appId: APP_ID,
     allowedRendererUrls,
@@ -74,10 +71,19 @@ void app.whenReady().then(async () => {
     onSessionReady: workspaceHost.ready,
     onSessionInvalidated: () => { workspaceHost.invalidate(); resetAccountScopedRenderer(); },
   });
-  await createMainWindow();
-  void workspaceHost.open().catch(error => process.stderr.write('[deerflow-workspace] ' + String(error) + '\n'));
+  // The workspace is the product window. Its local server never loads the privileged preload.
+  const launch = () => {
+    void bridge.prepareSession().catch((error) => {
+      process.stderr.write('[deerflow-session] ' + String(error) + '\n');
+    });
+    void workspaceHost.open().catch((error) => {
+      process.stderr.write('[deerflow-workspace] ' + String(error) + '\n');
+      showAccount();
+    });
+  };
+  launch();
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) void createMainWindow();
+    if (BrowserWindow.getAllWindows().length === 0) launch();
   });
 });
 
@@ -89,18 +95,24 @@ app.on('before-quit', () => { quitting = true; });
 // A revoked/account-changed scope must not leave renderer timers or queued
 // promises alive to use the rebound Host. This does not run on normal renewal.
 function resetAccountScopedRenderer(): void {
-  const windows = BrowserWindow.getAllWindows().filter(window => isAllowedElectronRendererUrl(window.webContents.getURL(), allowedRendererUrls));
-  if (quitting || windows.length === 0) return;
+  if (quitting || !accountWindow || accountWindow.isDestroyed()) return;
   resettingRenderer = true;
   try {
-    for (const window of windows) window.destroy();
-    void createMainWindow().catch((error: unknown) => {
-      process.stderr.write(`[nimi-app-session-reset] ${error instanceof Error ? error.message : String(error)}\n`);
-    });
-  } finally { resettingRenderer = false; }
+    accountWindow.destroy();
+    showAccount();
+  } finally {
+    resettingRenderer = false;
+  }
 }
 
-async function createMainWindow(): Promise<void> {
+function showAccount(): void {
+  if (quitting) return;
+  if (accountWindow && !accountWindow.isDestroyed()) {
+    if (accountWindow.isMinimized()) accountWindow.restore();
+    accountWindow.show();
+    accountWindow.focus();
+    return;
+  }
   const window = new BrowserWindow({
     width: 1180,
     height: 780,
@@ -116,16 +128,20 @@ async function createMainWindow(): Promise<void> {
       sandbox: true,
     },
   });
+  accountWindow = window;
+  window.once('closed', () => {
+    if (accountWindow === window) accountWindow = undefined;
+  });
   chromeHost.bindWindow(window);
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', (event, url) => {
     if (!isAllowedElectronRendererUrl(url, allowedRendererUrls)) event.preventDefault();
   });
-  try {
-    await window.loadURL(rendererUrl);
-  } catch (error) {
-    if (!window.isDestroyed()) throw error;
-  }
+  void window.loadURL(rendererUrl).catch((error) => {
+    if (window.isDestroyed()) return;
+    process.stderr.write('[deerflow-account] ' + String(error) + '\n');
+    window.destroy();
+  });
 }
 
 function readDevelopmentRendererUrl(): string {

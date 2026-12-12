@@ -1,12 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import { asNimiError } from '@nimiplatform/sdk';
 import {
   ensureNimiShellMounted,
   invokeShell,
   listenShell,
-  waitForNimiShell,
-  type NimiAppScope,
   type NimiShellBootstrap,
 } from '@nimiplatform/app-shell/runtime';
 import './styles.css';
@@ -36,60 +34,54 @@ document.documentElement.lang = language;
 const zh = language === 'zh';
 type Status = { currentUser: string | null; linked: boolean };
 
+function subscribeScope(notify: () => void) {
+  shell?.addEventListener('nimi:scope-change', notify);
+  shell?.addEventListener('nimi:state-change', notify);
+  return () => {
+    shell?.removeEventListener('nimi:scope-change', notify);
+    shell?.removeEventListener('nimi:state-change', notify);
+  };
+}
+
 function Account() {
-  const [scope, setScope] = useState<NimiAppScope | null>(null);
+  const scope = useSyncExternalStore(subscribeScope, () => shell?.scope);
   const [status, setStatus] = useState<Status | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    const controller = new AbortController();
-    let cleanup: (() => void) | null = null;
-
-    void waitForNimiShell({ signal: controller.signal })
-      .then((element) => {
-        if (controller.signal.aborted) return;
-        const sync = (nextScope: NimiAppScope | null) => setScope(nextScope);
-        sync(element.scope);
-        const onScopeChange = (event: CustomEvent<{ readonly scope: NimiAppScope | null }>) => {
-          sync(event.detail?.scope ?? element.scope);
-        };
-        const onStateChange = () => sync(element.scope);
-        element.addEventListener('nimi:scope-change', onScopeChange);
-        element.addEventListener('nimi:state-change', onStateChange);
-        cleanup = () => {
-          element.removeEventListener('nimi:scope-change', onScopeChange);
-          element.removeEventListener('nimi:state-change', onStateChange);
-        };
-      })
-      .catch(() => undefined);
-
-    return () => {
-      controller.abort();
-      cleanup?.();
-    };
-  }, []);
-
-  const refresh = useCallback(async () => {
-    const state = (await invokeShell('deerflow.account.status', {})) as Status;
-    setStatus(state);
-  }, []);
-
-  useEffect(() => {
+    if (busy) return;
+    let revision = 0;
     const update = () => {
-      void refresh().catch((e) => setError(asNimiError(e).message));
+      const current = ++revision;
+      void invokeShell<Status>('deerflow.account.status', {}).then(
+        (next) => {
+          if (current === revision) setStatus(next);
+        },
+        (cause) => {
+          if (current !== revision) return;
+          setStatus(null);
+          setError(asNimiError(cause).message);
+        },
+      );
+    };
+    const onFocus = () => {
+      setError('');
+      update();
     };
     update();
-    window.addEventListener('focus', update);
-    return () => window.removeEventListener('focus', update);
-  }, [refresh]);
+    window.addEventListener('focus', onFocus);
+    return () => {
+      revision++;
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [busy, scope]);
 
   async function action(name: string) {
     setBusy(true);
     setError('');
     try {
       await invokeShell(name, {});
-      await refresh();
     } catch (e) {
       setError(asNimiError(e).message);
     } finally {
@@ -104,13 +96,15 @@ function Account() {
         <button type="button" disabled={busy} onClick={() => void action('deerflow.workspace.open')}>
           {zh ? '打开 DeerFlow 工作区' : 'Open DeerFlow workspace'}
         </button>
-        <p>
-          {status?.currentUser
-            ? (zh ? '当前 DeerFlow 用户：' : 'Signed in to DeerFlow as ') + status.currentUser
-            : zh
-              ? '先在工作区登录 DeerFlow，再关联你的 Nimi 账号。'
-              : 'Sign in to your DeerFlow workspace before linking your Nimi account.'}
-        </p>
+        {status && (
+          <p>
+            {status.currentUser
+              ? (zh ? '当前 DeerFlow 用户：' : 'Signed in to DeerFlow as ') + status.currentUser
+              : zh
+                ? '先在工作区登录 DeerFlow，再关联你的 Nimi 账号。'
+                : 'Sign in to your DeerFlow workspace before linking your Nimi account.'}
+          </p>
+        )}
         {error && <p role="alert">{error}</p>}
         {status?.currentUser && scope && (
           <section className="deer-link-section">

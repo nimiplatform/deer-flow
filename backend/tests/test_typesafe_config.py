@@ -21,6 +21,7 @@ from deerflow.config.app_config import AppConfig
 from deerflow.config.typesafe_config import TypeSafeConfig, get_typesafe_config, load_typesafe_config_from_dict, reset_typesafe_config
 from deerflow.guardrails.provider import GuardrailRequest
 from deerflow.guardrails.typesafe import TypeSafeGuardrailProvider
+from deerflow.openai_decisions.client import resolve_decisions_connection
 from deerflow.typesafe.client import TypeSafeClient
 from deerflow.typesafe.connection import resolve_connection, resolve_connection_for_mode
 
@@ -61,6 +62,15 @@ def _client(**settings) -> TypeSafeClient:
 
 
 # --- precedence ------------------------------------------------------------
+
+
+@pytest.mark.parametrize("resolve", [resolve_connection, resolve_decisions_connection])
+def test_nimi_host_rejects_direct_decision_providers_before_resolving_credentials(monkeypatch, resolve):
+    monkeypatch.setenv("DEER_FLOW_NIMI_HOST", "1")
+    source = "memory.prescreen.config"
+    assert resolve_connection_for_mode(mode="off", configuration_source=source) is None
+    with pytest.raises(ValueError, match="Nimi"):
+        resolve(settings={"api_key_env": "DEERFLOW_UNUSED_TEST_TOKEN"}, configuration_source=source)
 
 
 class TestPrecedence:

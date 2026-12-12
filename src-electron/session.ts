@@ -83,6 +83,7 @@ export function createWorkspaceHost(appRoot: string, packaged: boolean, showAcco
   async function open() {
     const site = await workspace();
     if (window && !window.isDestroyed()) {
+      if (window.isMinimized()) window.restore();
       window.show();
       window.focus();
       return;
@@ -123,7 +124,7 @@ export function createWorkspaceHost(appRoot: string, packaged: boolean, showAcco
     });
     window.webContents.on('will-navigate', (event, url) => {
       const destination = new URL(url);
-      if (destination.origin === site.origin && destination.pathname === '/_nimi/account') {
+      if (destination.href === site.origin + '/_nimi/account') {
         event.preventDefault();
         showAccount();
       } else if (!['https:', 'http:'].includes(destination.protocol)) {
@@ -171,7 +172,10 @@ export function createWorkspaceHost(appRoot: string, packaged: boolean, showAcco
       await open();
       return {};
     },
-    'deerflow.account.status': async () => accountStatus(current, await workspace(), businessSession),
+    'deerflow.account.status': async () => {
+      const site = await workspace();
+      return accountStatus(current, site, businessSession);
+    },
     'deerflow.account.link': async () => {
       await change(true);
       return {};

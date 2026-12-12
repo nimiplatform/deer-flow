@@ -612,4 +612,4 @@ Sign in to Nimi Home, enable Developer Mode and run `pnpm dev`. To continue an e
 
 DeerFlow manages its own users and project permissions. Link the current Nimi account under **Settings → Account**. The edge button in the separate account window opens App Shell model settings. In the browser, use the button in the current window. See [the app introduction](../../NIMI_APP.md) for data access and permissions.
 
-The optional risk and memory decision providers need a per-question result when a batch contains both answers and refusals. The current `text.decide` contract represents a complete answer set. The linked workspace keeps its risk and memory policies and leaves these providers disabled until Runtime and the public SDK can represent partial results.
+The optional risk and memory decision providers need a per-question result when a batch contains both answers and refusals. The current `text.decide` contract represents a complete answer set. Keep these optional providers off in the linked workspace. Enabling a direct decision service there produces a configuration error before credential lookup. DeerFlow continues to own risk rules and memory classification.
