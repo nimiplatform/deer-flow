@@ -601,3 +601,15 @@ before applying the manifests.
 # Stop
 ./scripts/deploy.sh down
 ```
+
+## Nimi development
+
+The `nimi` branch includes [DeerFlow v2.2.0](https://github.com/bytedance/deer-flow/releases/tag/v2.2.0) and runs the original Next.js workspace and Python Gateway on the primary PC.
+
+Use the Node and pnpm versions declared in the root `package.json` and Python for the project-local uv installer. Run `pnpm install --frozen-lockfile` and `pnpm run prepare:workspace` at the repository root. The lockfile resolves the public Nimi packages.
+
+Sign in to Nimi Home, enable Developer Mode and run `pnpm dev`. To continue an existing registration, use `pnpm exec nimi-app dev --list-registrations` followed by `pnpm exec nimi-app dev --shell electron --resume <selector>`. Keep the desktop service running when starting `pnpm dev:web`.
+
+DeerFlow manages its own users and project permissions. Link the current Nimi account under **Settings → Account**. The edge button in the separate account window opens App Shell model settings. In the browser, use the button in the current window. See [the app introduction](../../NIMI_APP.md) for data access and permissions.
+
+The optional risk and memory decision providers need a per-question result when a batch contains both answers and refusals. The current `text.decide` contract represents a complete answer set. The linked workspace keeps its risk and memory policies and leaves these providers disabled until Runtime and the public SDK can represent partial results.
