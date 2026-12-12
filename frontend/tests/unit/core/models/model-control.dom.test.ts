@@ -25,6 +25,18 @@ beforeEach(() => {
   mocks.error.mockReset();
 });
 
+it("skips upstream model selection for Nimi-managed messages", async () => {
+  rs.stubEnv("NEXT_PUBLIC_DEERFLOW_NIMI", "1");
+  try {
+    const { result } = renderHook(() => useModelControl("alice:t1", "en"));
+    await expect(result.current.prepare("use demo")).resolves.toBeNull();
+    expect(mocks.resolve).not.toHaveBeenCalled();
+    expect(result.current.request).toBeNull();
+  } finally {
+    rs.unstubAllEnvs();
+  }
+});
+
 it("waits for a user choice and revalidates it before resolving", async () => {
   mocks.resolve.mockResolvedValueOnce(ambiguous).mockResolvedValueOnce({
     ...ambiguous,

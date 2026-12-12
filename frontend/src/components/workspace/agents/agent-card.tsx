@@ -171,7 +171,7 @@ export function AgentCard({ agent }: AgentCardProps) {
                     {displayName}
                   </CardTitle>
                 </TruncatedTooltip>
-                {agent.model && (
+                {process.env.NEXT_PUBLIC_DEERFLOW_NIMI !== "1" && agent.model && (
                   <TruncatedBadge
                     label={agent.model}
                     variant="secondary"

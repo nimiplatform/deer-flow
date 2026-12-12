@@ -39,6 +39,7 @@ import {
 import { useSubagents } from "@/core/subagents";
 
 import { KnowledgeScopeSelector } from "../knowledge-scope-selector";
+import { openNimiSettings } from "../settings/nimi-account-section";
 
 import { AgentCapabilitySelection } from "./agent-capability-selection";
 import {
@@ -83,6 +84,7 @@ export function AgentSettingsDialog({
   onOpenChange,
 }: AgentSettingsDialogProps) {
   const { t } = useI18n();
+  const nimiManaged = process.env.NEXT_PUBLIC_DEERFLOW_NIMI === "1";
   const {
     models,
     isFetching: modelsFetching,
@@ -105,7 +107,7 @@ export function AgentSettingsDialog({
     plugins: agent.mcp_plugins ?? null,
     skills: agent.skills ?? null,
     toolGroups: agent.tool_groups ?? null,
-    model: agent.model ?? DEFAULT_MODEL_VALUE,
+    model: nimiManaged ? DEFAULT_MODEL_VALUE : agent.model ?? DEFAULT_MODEL_VALUE,
     thinking: thinkingEnabledToSelection(agent.thinking_enabled),
     reasoningEffort: agent.reasoning_effort ?? INHERIT_VALUE,
   }));
@@ -381,33 +383,43 @@ export function AgentSettingsDialog({
             <span className="text-sm font-medium">
               {t.agents.settingsModel}
             </span>
-            <Select value={model} onValueChange={setModel}>
-              <SelectTrigger
-                className="w-full"
-                aria-label={t.agents.settingsModel}
-                aria-describedby={
-                  modelSwitchUnresolved ? modelStatusId : undefined
-                }
+            {nimiManaged ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => openNimiSettings("models")}
               >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={DEFAULT_MODEL_VALUE}>
-                  {t.agents.settingsModelDefault}
-                </SelectItem>
-                {initialSelections.model !== DEFAULT_MODEL_VALUE &&
-                  !models.some((m) => m.name === initialSelections.model) && (
-                    <SelectItem value={initialSelections.model}>
-                      {initialSelections.model}
-                    </SelectItem>
-                  )}
-                {models.map((m) => (
-                  <SelectItem key={m.name} value={m.name}>
-                    {m.display_name || m.name}
+                {t.settings.nimi.configure}
+              </Button>
+            ) : (
+              <Select value={model} onValueChange={setModel}>
+                <SelectTrigger
+                  className="w-full"
+                  aria-label={t.agents.settingsModel}
+                  aria-describedby={
+                    modelSwitchUnresolved ? modelStatusId : undefined
+                  }
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={DEFAULT_MODEL_VALUE}>
+                    {t.agents.settingsModelDefault}
                   </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+                  {initialSelections.model !== DEFAULT_MODEL_VALUE &&
+                    !models.some((m) => m.name === initialSelections.model) && (
+                      <SelectItem value={initialSelections.model}>
+                        {initialSelections.model}
+                      </SelectItem>
+                    )}
+                  {models.map((m) => (
+                    <SelectItem key={m.name} value={m.name}>
+                      {m.display_name || m.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
             {modelSwitchUnresolved && (
               <div className="space-y-1.5">
                 <p

@@ -42,6 +42,7 @@ import {
 } from "@/core/subagents";
 import type { Subagent } from "@/core/subagents";
 
+import { openNimiSettings } from "./nimi-account-section";
 import { SettingsSection } from "./settings-section";
 import {
   isValidManagedSubagentName,
@@ -253,7 +254,8 @@ function SubagentEditor({
   onOpenChange: (open: boolean) => void;
 }) {
   const { t } = useI18n();
-  const { models } = useModels();
+  const nimiManaged = process.env.NEXT_PUBLIC_DEERFLOW_NIMI === "1";
+  const { models } = useModels({ enabled: !nimiManaged });
   const create = useCreateManagedSubagent();
   const update = useUpdateManagedSubagent();
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
@@ -283,7 +285,7 @@ function SubagentEditor({
       display_name: draft.displayName.trim() || null,
       description: draft.description.trim(),
       system_prompt: draft.systemPrompt.trim(),
-      model: draft.model,
+      ...(!nimiManaged && { model: draft.model }),
       tools: optionalNameListFromDraft(draft.toolsMode, draft.tools),
       skills: optionalNameListFromDraft(draft.skillsMode, draft.skills),
       max_turns: maxTurns,
@@ -355,24 +357,34 @@ function SubagentEditor({
             />
           </Field>
           <Field label={t.settings.subagents.model}>
-            <Select
-              value={draft.model}
-              onValueChange={(next) => set("model", next)}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="inherit">
-                  {t.settings.subagents.inheritModel}
-                </SelectItem>
-                {models.map((model) => (
-                  <SelectItem key={model.name} value={model.name}>
-                    {model.display_name || model.name}
+            {nimiManaged ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => openNimiSettings("models")}
+              >
+                {t.settings.nimi.configure}
+              </Button>
+            ) : (
+              <Select
+                value={draft.model}
+                onValueChange={(next) => set("model", next)}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="inherit">
+                    {t.settings.subagents.inheritModel}
                   </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+                  {models.map((model) => (
+                    <SelectItem key={model.name} value={model.name}>
+                      {model.display_name || model.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
           </Field>
           <Field label={t.settings.subagents.tools}>
             <OptionalNameListField

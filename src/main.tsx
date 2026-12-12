@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
+import type { SettingsIntent } from '../src-electron/settings';
 import { asNimiError } from '@nimiplatform/sdk';
 import {
   ensureNimiShellMounted,
@@ -9,7 +10,7 @@ import {
 } from '@nimiplatform/app-shell/runtime';
 import './styles.css';
 
-declare const __DEERFLOW_DESKTOP_BOOTSTRAP__: NimiShellBootstrap;
+declare const __NIMI_APP_SHELL_BOOTSTRAP__: NimiShellBootstrap;
 
 // Ensure static Electron builds (file://dist/index.html) have canonical bootstrap metadata
 // before <nimi-shell> connects as a sibling element of #root.
@@ -17,21 +18,26 @@ if (typeof document !== 'undefined' && !document.getElementById('nimi-shell-boot
   const script = document.createElement('script');
   script.type = 'application/json';
   script.id = 'nimi-shell-bootstrap';
-  script.textContent = JSON.stringify(__DEERFLOW_DESKTOP_BOOTSTRAP__);
+  script.textContent = JSON.stringify(__NIMI_APP_SHELL_BOOTSTRAP__);
   document.head.appendChild(script);
+}
+
+declare global {
+  interface Window {
+    deerflowSettings: { subscribe(receive: (intent: SettingsIntent) => void): () => void };
+  }
 }
 
 const shell = ensureNimiShellMounted(document);
 const unlistenMenu = listenShell('nimi.chrome.command', (event) => {
   const payload = event?.payload as { commandId?: string } | undefined;
-  if (payload?.commandId === 'app.nimi-account' && shell?.session?.account?.kind === 'home-managed') {
-    void shell.session.account.openAccountOwner();
+  if (payload?.commandId === 'app.nimi-account') {
+    shell?.openCenter({ section: 'account' });
   }
 });
 
 const language = navigator.language.startsWith('zh') ? 'zh' : 'en';
 document.documentElement.lang = language;
-const zh = language === 'zh';
 type Status = { currentUser: string | null; linked: boolean };
 
 function subscribeScope(notify: () => void) {
@@ -43,7 +49,7 @@ function subscribeScope(notify: () => void) {
   };
 }
 
-function Account() {
+function Account({ zh }: { zh: boolean }) {
   const scope = useSyncExternalStore(subscribeScope, () => shell?.scope);
   const [status, setStatus] = useState<Status | null>(null);
   const [busy, setBusy] = useState(false);
@@ -111,8 +117,8 @@ function Account() {
             <p>
               {status.linked
                 ? (zh
-                  ? '已关联。点击窗口侧边的 Nimi 按钮选择模型。解除关联会停止网页端访问此工作区。'
-                  : 'Linked. Choose models with the Nimi button at the edge of this window. Unlinking stops web access to this workspace.')
+                  ? '解除关联后，网页端将无法访问此工作区。'
+                  : 'Unlinking stops web access to this workspace.')
                 : (zh
                   ? '关联后，DeerFlow 可使用你选择的模型。网页端还需要你在 Home 中允许项目访问。'
                   : 'Link to use your selected models in DeerFlow. Web access to projects also needs your approval in Home.')}
@@ -140,10 +146,19 @@ function Account() {
 }
 
 const root = createRoot(document.getElementById('root')!);
-root.render(<Account />);
+root.render(<Account zh={language === 'zh'} />);
+const unsubscribeSettings = window.deerflowSettings.subscribe(({ page, language, scheme }) => {
+  document.documentElement.lang = language;
+  document.documentElement.dataset.nimiScheme = scheme;
+  root.render(<Account zh={language === 'zh-CN'} />);
+  if (page === 'link') shell?.closeCenter();
+  if (page === 'account') shell?.openCenter({ section: 'account' });
+  if (page === 'models') shell?.openCenter({ section: 'models', slotId: 'main' });
+});
 if (import.meta.hot) {
   import.meta.hot.dispose(() => {
     void unlistenMenu.then((unlisten) => unlisten()).catch(() => undefined);
+    unsubscribeSettings();
     root.unmount();
   });
 }

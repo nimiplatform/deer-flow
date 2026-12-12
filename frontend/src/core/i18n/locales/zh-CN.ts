@@ -2107,6 +2107,13 @@ export const zhCN: Translations = {
   settings: {
     title: "设置",
     description: "根据你的偏好调整 DeerFlow 的界面和行为。",
+    nimi: {
+      account: "Nimi 账号",
+      link: "管理账号关联",
+      linkDescription: "将当前 DeerFlow 用户关联到 Nimi，即可使用模型并从网页访问项目。",
+      configure: "配置模型",
+      modelDescription: "在 Nimi Center 选择对话和研究使用的模型。需要媒体生成或语音功能时，也可在这里设置。",
+    },
     models: {
       connectionSettings: "渠道配置",
       importTitle: "获取并添加模型",

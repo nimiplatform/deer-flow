@@ -2,13 +2,14 @@ import { app, BrowserWindow, session, shell } from 'electron';
 import path from 'node:path';
 import type { NimiElectronAppBusinessServices } from '@nimiplatform/kit/shell/electron/main';
 import type { NimiElectronCommandHandler } from '@nimiplatform/kit/shell/electron/main';
+import { parseSettingsIntent, type SettingsIntent } from './settings.js';
 import { startWorkspace } from './workspace.js';
 import { accountStatus, linkAccount, unlinkAccount, verifyLinkedOwner } from './account.js';
 import { generateText } from './text.js';
 import { generateMedia } from './media.js';
 import { serveProjects } from './projects.js';
 
-export function createWorkspaceHost(appRoot: string, packaged: boolean, showAccount: () => void) {
+export function createWorkspaceHost(appRoot: string, packaged: boolean, showAccount: (intent: SettingsIntent) => void) {
   const lifetime = new AbortController();
   const businessSession = session.fromPartition('persist:deerflow-workspace');
   let current: NimiElectronAppBusinessServices | undefined;
@@ -122,11 +123,14 @@ export function createWorkspaceHost(appRoot: string, packaged: boolean, showAcco
         void shell.openExternal(target.href);
       return { action: 'deny' };
     });
-    window.webContents.on('will-navigate', (event, url) => {
+    const contents = window.webContents;
+    contents.on('will-navigate', (event, url) => {
       const destination = new URL(url);
-      if (destination.href === site.origin + '/_nimi/account') {
+      if (destination.origin === site.origin && destination.pathname.startsWith('/_nimi/')) {
         event.preventDefault();
-        showAccount();
+        if (!event.isMainFrame || event.initiator !== contents.mainFrame || event.initiator.origin !== site.origin) return;
+        const intent = parseSettingsIntent(destination);
+        if (intent) showAccount(intent);
       } else if (!['https:', 'http:'].includes(destination.protocol)) {
         event.preventDefault();
       }

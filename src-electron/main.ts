@@ -1,4 +1,5 @@
 import path from 'node:path';
+import type { SettingsIntent } from './settings.js';
 import { existsSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { app, BrowserWindow, ipcMain, Menu, protocol, session, webContents } from 'electron';
@@ -41,6 +42,8 @@ const developmentRendererUrl = readDevelopmentRendererUrl();
 const rendererUrl = developmentRendererUrl || productionRendererUrl;
 const allowedRendererUrls = [rendererUrl];
 let accountWindow: BrowserWindow | undefined;
+let pendingSettings: SettingsIntent[] = [];
+let settingsReady = false;
 let resettingRenderer = false;
 let quitting = false;
 
@@ -105,12 +108,20 @@ function resetAccountScopedRenderer(): void {
   }
 }
 
-function showAccount(): void {
+function deliverSettings(window: BrowserWindow): void {
+  const contents = window.webContents;
+  if (!settingsReady || accountWindow !== window || !isAllowedElectronRendererUrl(contents.getURL(), allowedRendererUrls)) return;
+  for (const intent of pendingSettings.splice(0)) contents.send('deerflow:settings', intent);
+}
+
+function showAccount(intent?: SettingsIntent): void {
   if (quitting) return;
+  if (intent) pendingSettings.push(intent);
   if (accountWindow && !accountWindow.isDestroyed()) {
     if (accountWindow.isMinimized()) accountWindow.restore();
     accountWindow.show();
     accountWindow.focus();
+    deliverSettings(accountWindow);
     return;
   }
   const window = new BrowserWindow({
@@ -130,9 +141,18 @@ function showAccount(): void {
   });
   accountWindow = window;
   window.once('closed', () => {
-    if (accountWindow === window) accountWindow = undefined;
+    if (accountWindow === window) {
+      accountWindow = undefined;
+      pendingSettings = [];
+      settingsReady = false;
+    }
   });
   chromeHost.bindWindow(window);
+  window.webContents.on('did-start-loading', () => { settingsReady = false; });
+  window.webContents.on('did-finish-load', () => {
+    settingsReady = true;
+    deliverSettings(window);
+  });
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', (event, url) => {
     if (!isAllowedElectronRendererUrl(url, allowedRendererUrls)) event.preventDefault();

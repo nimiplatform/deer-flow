@@ -1,20 +1,21 @@
 :root {
   color-scheme: light dark;
-  --deer-canvas: #f8faf8;
-  --deer-card: #ffffff;
-  --deer-fg: #141a16;
-  --deer-fg-muted: #4b554e;
-  --deer-border: #cbd5cf;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --deer-canvas: #111513;
-    --deer-card: #181e1b;
-    --deer-fg: #eef2ef;
-    --deer-fg-muted: #a1aca4;
-    --deer-border: #2c3731;
-  }
+:root[data-nimi-scheme="light"] {
+  color-scheme: light;
+}
+
+:root[data-nimi-scheme="dark"] {
+  color-scheme: dark;
+}
+
+:root {
+  --deer-canvas: light-dark(#f8faf8, #111513);
+  --deer-card: light-dark(#ffffff, #181e1b);
+  --deer-fg: light-dark(#141a16, #eef2ef);
+  --deer-fg-muted: light-dark(#4b554e, #a1aca4);
+  --deer-border: light-dark(#cbd5cf, #2c3731);
 }
 
 *,

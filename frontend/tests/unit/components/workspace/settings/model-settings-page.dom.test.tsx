@@ -121,6 +121,20 @@ function mount(withPicker = false) {
   return client;
 }
 
+test("Nimi workspaces offer model settings without querying provider credentials", () => {
+  const previous = process.env.NEXT_PUBLIC_DEERFLOW_NIMI;
+  process.env.NEXT_PUBLIC_DEERFLOW_NIMI = "1";
+  try {
+    mount();
+    expect(screen.getByRole("button", { name: "Configure models" })).toBeTruthy();
+    expect(loadManagedModels).not.toHaveBeenCalled();
+    expect(loadManagedModelProviders).not.toHaveBeenCalled();
+  } finally {
+    if (previous === undefined) delete process.env.NEXT_PUBLIC_DEERFLOW_NIMI;
+    else process.env.NEXT_PUBLIC_DEERFLOW_NIMI = previous;
+  }
+});
+
 test("non-admin cannot load credentials configuration or add models", () => {
   rs.mocked(useAuth).mockReturnValue(auth("user"));
   mount();

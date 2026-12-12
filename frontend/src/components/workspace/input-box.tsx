@@ -204,6 +204,7 @@ import {
   ModelPickerContent,
   ModelPickerTrigger,
 } from "./model-picker-content";
+import { openNimiSettings } from "./settings/nimi-account-section";
 import { ReferenceAttachmentSummary, useMaybeSidecar } from "./sidecar";
 import { ToolApprovalMode } from "./tool-approval-mode";
 import { Tooltip } from "./tooltip";
@@ -214,6 +215,7 @@ import {
 import { VoiceInputButton, VoiceInputStatus } from "./voice-input-controls";
 
 const COMPOSER_DRAFT_SAVE_DELAY_MS = 300;
+const nimiManaged = process.env.NEXT_PUBLIC_DEERFLOW_NIMI === "1";
 
 /** A `/goal` request either saved, failed (toast shown), or went stale. */
 type GoalCommandResult = "saved" | "failed" | "stale";
@@ -756,7 +758,7 @@ export function InputBox({
     () => undefined,
   );
   useEffect(() => {
-    if (models.length === 0) {
+    if (nimiManaged || models.length === 0) {
       return;
     }
     const currentModel = models.find((m) => m.name === context.model_name);
@@ -809,10 +811,11 @@ export function InputBox({
     if (models.length === 0) {
       return undefined;
     }
+    if (nimiManaged) return models[0];
     return models.find((m) => m.name === context.model_name) ?? models[0];
   }, [context.model_name, models]);
 
-  const resolvedModelName = selectedModel?.name;
+  const resolvedModelName = nimiManaged ? undefined : selectedModel?.name;
 
   const supportThinking = useMemo(
     () => modelSupportsThinking(selectedModel),
@@ -1391,7 +1394,9 @@ export function InputBox({
         agentName:
           typeof context.agent_name === "string" ? context.agent_name : null,
         modelName:
-          typeof context.model_name === "string" ? context.model_name : null,
+          !nimiManaged && typeof context.model_name === "string"
+            ? context.model_name
+            : null,
       });
       if (
         !isCurrentGoalRequest(compactRequestStateRef.current, request, threadId)
@@ -2871,7 +2876,7 @@ export function InputBox({
       body: JSON.stringify({
         messages: recent,
         n: maxFollowupSuggestions,
-        model_name: context.model_name ?? undefined,
+        model_name: nimiManaged ? undefined : context.model_name ?? undefined,
       }),
       signal: controller.signal,
     })
@@ -3542,34 +3547,43 @@ export function InputBox({
                 {goalObjectiveCounter.length}/{goalObjectiveCounter.max}
               </span>
             )}
-            <ModelPicker
-              open={modelDialogOpen}
-              onOpenChange={setModelDialogOpen}
-            >
-              <ModelPickerTrigger asChild>
-                <PromptInputButton
-                  className={cn(
-                    "max-w-40 min-w-0 sm:max-w-56",
-                    status === "streaming" &&
-                      canSendBusyInput &&
-                      "max-sm:max-w-28",
-                  )}
-                  disabled={composerLocked}
-                >
-                  <div className="flex min-w-0 flex-col text-left">
-                    <span className="flex-1 truncate text-left text-xs font-normal">
-                      {selectedModel?.display_name}
-                    </span>
-                  </div>
-                </PromptInputButton>
-              </ModelPickerTrigger>
-              <ModelPickerContent
+            {nimiManaged ? (
+              <PromptInputButton
+                disabled={composerLocked}
+                onClick={() => openNimiSettings("models")}
+              >
+                {t.settings.nimi.configure}
+              </PromptInputButton>
+            ) : (
+              <ModelPicker
                 open={modelDialogOpen}
-                models={models}
-                selectedModelName={selectedModel?.name}
-                onModelSelect={handleModelSelect}
-              />
-            </ModelPicker>
+                onOpenChange={setModelDialogOpen}
+              >
+                <ModelPickerTrigger asChild>
+                  <PromptInputButton
+                    className={cn(
+                      "max-w-40 min-w-0 sm:max-w-56",
+                      status === "streaming" &&
+                        canSendBusyInput &&
+                        "max-sm:max-w-28",
+                    )}
+                    disabled={composerLocked}
+                  >
+                    <div className="flex min-w-0 flex-col text-left">
+                      <span className="flex-1 truncate text-left text-xs font-normal">
+                        {selectedModel?.display_name}
+                      </span>
+                    </div>
+                  </PromptInputButton>
+                </ModelPickerTrigger>
+                <ModelPickerContent
+                  open={modelDialogOpen}
+                  models={models}
+                  selectedModelName={selectedModel?.name}
+                  onModelSelect={handleModelSelect}
+                />
+              </ModelPicker>
+            )}
             {status === "streaming" && canSendBusyInput && (
               <>
                 <PromptInputActionMenu>

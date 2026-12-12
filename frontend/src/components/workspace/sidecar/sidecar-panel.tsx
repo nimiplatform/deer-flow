@@ -107,6 +107,7 @@ import {
   ModelPickerContent,
   ModelPickerTrigger,
 } from "../model-picker-content";
+import { openNimiSettings } from "../settings/nimi-account-section";
 import { Tooltip } from "../tooltip";
 
 import { ArtifactRewriteReview } from "./artifact-rewrite-review";
@@ -141,6 +142,7 @@ function promptMessageFiles(message: PromptInputMessage) {
 
 export function SidecarPanel({ className }: { className?: string }) {
   const { t } = useI18n();
+  const nimiManaged = process.env.NEXT_PUBLIC_DEERFLOW_NIMI === "1";
   const { user } = useAuth();
   const canDeleteThreads = hasPermission(user, PERMISSIONS.THREADS_DELETE);
   const sidecar = useSidecar();
@@ -166,14 +168,12 @@ export function SidecarPanel({ className }: { className?: string }) {
   );
 
   const selectedModel = useMemo(() => {
-    if (models.length === 0) {
-      return undefined;
-    }
+    if (nimiManaged) return models[0];
     return (
       models.find((model) => model.name === sidecar.context.model_name) ??
       models[0]
     );
-  }, [models, sidecar.context.model_name]);
+  }, [models, nimiManaged, sidecar.context.model_name]);
 
   const threadMetadata = useThreadMetadata(sidecar.sidecarThreadId, {
     enabled: !sidecar.isMock,
@@ -235,7 +235,7 @@ export function SidecarPanel({ className }: { className?: string }) {
     env.NEXT_PUBLIC_STATIC_WEBSITE_ONLY === "true";
 
   useEffect(() => {
-    if (models.length === 0) {
+    if (nimiManaged || models.length === 0) {
       return;
     }
 
@@ -264,7 +264,7 @@ export function SidecarPanel({ className }: { className?: string }) {
       mode: nextMode,
       reasoning_effort: nextEffort,
     });
-  }, [models, sidecar]);
+  }, [models, nimiManaged, sidecar]);
 
   const reportUploadLimitViolations = useCallback(
     (violations: UploadLimitViolation[]) => {
@@ -722,14 +722,23 @@ export function SidecarPanel({ className }: { className?: string }) {
                 />
               </PromptInputTools>
               <PromptInputTools className="min-w-0 justify-end">
-                <SidecarModelSelector
-                  className="max-w-40 min-w-0 sm:max-w-56 @max-[240px]:hidden"
-                  models={models}
-                  open={modelDialogOpen}
-                  selectedModel={selectedModel}
-                  onModelSelect={handleModelSelect}
-                  onOpenChange={setModelDialogOpen}
-                />
+                {nimiManaged ? (
+                  <PromptInputButton
+                    type="button"
+                    onClick={() => openNimiSettings("models")}
+                  >
+                    {t.settings.nimi.configure}
+                  </PromptInputButton>
+                ) : (
+                  <SidecarModelSelector
+                    className="max-w-40 min-w-0 sm:max-w-56 @max-[240px]:hidden"
+                    models={models}
+                    open={modelDialogOpen}
+                    selectedModel={selectedModel}
+                    onModelSelect={handleModelSelect}
+                    onOpenChange={setModelDialogOpen}
+                  />
+                )}
                 <Tooltip content={t.sidecar.send}>
                   <PromptInputSubmit
                     aria-label={t.sidecar.send}

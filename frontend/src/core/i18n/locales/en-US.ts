@@ -2238,6 +2238,13 @@ export const enUS: Translations = {
   settings: {
     title: "Settings",
     description: "Adjust how DeerFlow looks and behaves for you.",
+    nimi: {
+      account: "Nimi account",
+      link: "Manage account link",
+      linkDescription: "Link this DeerFlow user to Nimi to use models and access projects on the web.",
+      configure: "Configure models",
+      modelDescription: "Choose a model for chat and research in Nimi Center. Set up media and voice models there when needed.",
+    },
     models: {
       connectionSettings: "Connection settings",
       importTitle: "Fetch and add models",

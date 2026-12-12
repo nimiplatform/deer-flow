@@ -10,6 +10,44 @@ const settings = {
 } as unknown as LocalSettings["context"];
 
 describe("buildRunContext", () => {
+  it("leaves model routing to Nimi without changing task parameters", () => {
+    rs.stubEnv("NEXT_PUBLIC_DEERFLOW_NIMI", "1");
+    try {
+      const extraContext = {
+        model_name: "once",
+        model_selection_requested: "once",
+        subagent_model_name: "child",
+        reasoning_effort: "high",
+        thinking_enabled: false,
+        agent_name: "writer",
+      };
+      const context = buildRunContext({
+        settings,
+        threadId: "managed",
+        extraContext,
+        conversationReferences: ["source"],
+      });
+      expect(context).not.toHaveProperty("model_name");
+      expect(context).not.toHaveProperty("model_selection_requested");
+      expect(context).not.toHaveProperty("subagent_model_name");
+      expect(context).toMatchObject({
+        mode: "pro",
+        is_plan_mode: true,
+        reasoning_effort: "high",
+        thinking_enabled: false,
+        agent_name: "writer",
+        conversation_references: ["source"],
+      });
+      expect(buildRunContext({ settings, threadId: "replay" })).not.toHaveProperty(
+        "model_name",
+      );
+      expect(settings.model_name).toBe("gemma4");
+      expect(extraContext.model_name).toBe("once");
+    } finally {
+      rs.unstubAllEnvs();
+    }
+  });
+
   it("keeps Ultra delegation separate from its lead reasoning defaults", () => {
     const input = {
       settings: {

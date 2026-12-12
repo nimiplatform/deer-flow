@@ -1,24 +1,45 @@
-'use client';
+"use client";
 
-import { Button } from '@/components/ui/button';
-import { useI18n } from '@/core/i18n/hooks';
+import { Button } from "@/components/ui/button";
+import { useI18n } from "@/core/i18n/hooks";
 
-import { SettingsSection } from './settings-section';
+import { SettingsSection } from "./settings-section";
+
+export function openNimiSettings(page: "link" | "account" | "models") {
+  const root = document.documentElement;
+  const params = new URLSearchParams({
+    lang: root.lang,
+    scheme: root.classList.contains("dark") ? "dark" : "light",
+  });
+  window.location.assign(`/_nimi/${page}?${params.toString()}`);
+}
 
 export function NimiAccountSection() {
-  const { locale } = useI18n();
-  const zh = locale === 'zh-CN';
+  const { t } = useI18n();
+  const text = t.settings.nimi;
+  return (
+    <SettingsSection title={text.account} description={text.linkDescription}>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" onClick={() => openNimiSettings("link")}>
+          {text.link}
+        </Button>
+        <Button variant="outline" onClick={() => openNimiSettings("account")}>
+          {text.account}
+        </Button>
+      </div>
+    </SettingsSection>
+  );
+}
+
+export function NimiModelSection() {
+  const { t } = useI18n();
   return (
     <SettingsSection
-      title={zh ? '已关联账号' : 'Linked accounts'}
-      description={
-        zh
-          ? '将当前 DeerFlow 用户关联到 Nimi，以使用模型和网页工作区。'
-          : 'Link your DeerFlow user to Nimi for model access and the web workspace.'
-      }
+      title={t.settings.sections.models}
+      description={t.settings.nimi.modelDescription}
     >
-      <Button variant="outline" onClick={() => window.location.assign('/_nimi/account')}>
-        {zh ? '管理 Nimi 关联与模型' : 'Manage Nimi account and models'}
+      <Button variant="outline" onClick={() => openNimiSettings("models")}>
+        {t.settings.nimi.configure}
       </Button>
     </SettingsSection>
   );

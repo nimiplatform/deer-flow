@@ -8,7 +8,7 @@ test('opening after a workspace exits uses the replacement service and window', 
   const providers = [];
   const windows = [];
   const events = [];
-  let accountOpens = 0;
+  const accountOpens = [];
   class Window {
     constructor(options) {
       this.options = options;
@@ -22,7 +22,10 @@ test('opening after a workspace exits uses the replacement service and window', 
     destroy() { this.destroyed = true; }
     show() { events.push('show'); }
     focus() { events.push('focus'); }
-    async loadURL(url) { urls.push(url); }
+    async loadURL(url) {
+      urls.push(url);
+      this.webContents.mainFrame = { origin: new URL(url).origin };
+    }
   }
   t.mock.module('electron', { exports: {
     app: { getPath: () => '/profile' }, BrowserWindow: Window, shell: {},
@@ -41,7 +44,7 @@ test('opening after a workspace exits uses the replacement service and window', 
     accountStatus() {}, linkAccount() {}, unlinkAccount() {}, verifyLinkedOwner() {},
   } });
   const { createWorkspaceHost } = await import('../.nimi/local/test-electron/session.js');
-  const host = createWorkspaceHost('/source', false, () => { accountOpens++; });
+  const host = createWorkspaceHost('/source', false, (intent) => { accountOpens.push(intent); });
   try {
     host.ready({});
     await host.open();
@@ -52,13 +55,21 @@ test('opening after a workspace exits uses the replacement service and window', 
     assert.equal(workspace.options.webPreferences.preload, undefined);
     assert.equal(workspace.options.webPreferences.sandbox, true);
     assert.equal(workspace.options.webPreferences.nodeIntegration, false);
-    const event = { preventDefault: t.mock.fn() };
-    workspace['will-navigate'](event, 'https://example.org/_nimi/account');
-    workspace['will-navigate'](event, providers[0].origin + '/settings');
-    assert.equal(accountOpens, 0);
-    workspace['will-navigate'](event, providers[0].origin + '/_nimi/account');
-    assert.equal(accountOpens, 1);
-    assert.equal(event.preventDefault.mock.callCount(), 1);
+    const event = { preventDefault: t.mock.fn(), isMainFrame: true, initiator: workspace.webContents.mainFrame };
+    const { origin } = providers[0];
+    const request = (path, source = event) => workspace['will-navigate'](source, origin + '/_nimi/' + path);
+    workspace['will-navigate'](event, 'https://example.org/_nimi/account?lang=en-US&scheme=dark');
+    workspace['will-navigate'](event, origin + '/settings');
+    request('models?lang=en-US&scheme=dark', { ...event, initiator: { origin } });
+    request('account?lang=en-US&scheme=light', { ...event, isMainFrame: false });
+    request('models?lang=en-US&scheme=light&slotId=other');
+    request('agents?lang=zh-CN&scheme=dark');
+    assert.deepEqual(accountOpens, []);
+    for (const page of ['link', 'models', 'account']) {
+      request(page + '?lang=zh-CN&scheme=dark');
+    }
+    assert.deepEqual(accountOpens, ['link', 'models', 'account'].map(page => ({ page, language: 'zh-CN', scheme: 'dark' })));
+    assert.equal(event.preventDefault.mock.callCount(), 7);
     lifetimes[0].abort();
     assert.equal(providers[0].signal.aborted, true);
     await host.open();
@@ -89,7 +100,11 @@ test('startup prepares the session without opening settings and reuses only the 
       windows.push(this);
     }
     static getAllWindows() { return windows.filter((w) => !w.isDestroyed()); }
-    webContents = Object.assign(new EventEmitter(), { setWindowOpenHandler() {} });
+    webContents = Object.assign(new EventEmitter(), {
+      setWindowOpenHandler() {},
+      getURL: () => this.url,
+      send: t.mock.fn(),
+    });
     isMinimized() { return true; }
     isDestroyed() { return !!this.closed; }
     restore() { events.push('restore'); }
@@ -119,12 +134,23 @@ test('startup prepares the session without opening settings and reuses only the 
   assert.equal(workspace.open.mock.callCount(), 1);
   bridge.onSessionInvalidated();
   assert.equal(windows.length, 0);
-  showAccount();
-  showAccount();
+  const models = { page: 'models', language: 'zh-CN', scheme: 'light' };
+  const account = { ...models, page: 'account' };
+  showAccount(models);
+  showAccount(account);
   assert.equal(windows.length, 1);
   const first = windows[0];
   assert.deepEqual(events, ['restore', 'show', 'focus']);
   assert.deepEqual(bridge.allowedRendererUrls, [first.url]);
+  assert.equal(first.webContents.send.mock.callCount(), 0);
+  first.webContents.emit('did-finish-load');
+  first.webContents.emit('did-finish-load');
+  showAccount(models);
+  assert.deepEqual(first.webContents.send.mock.calls.map(call => call.arguments), [
+    ['deerflow:settings', models], ['deerflow:settings', account], ['deerflow:settings', models],
+  ]);
+  first.webContents.emit('did-start-loading');
+  showAccount(account);
   assert.match(first.options.webPreferences.preload, /preload\.cjs$/);
   const event = { preventDefault: t.mock.fn() };
   first.webContents.emit('will-navigate', event, 'https://example.org/');
@@ -134,6 +160,8 @@ test('startup prepares the session without opening settings and reuses only the 
   assert.equal(first.isDestroyed(), true);
   assert.equal(windows.length, 2);
   assert.equal(windows[1].url, first.url);
+  windows[1].webContents.emit('did-finish-load');
+  assert.equal(windows[1].webContents.send.mock.callCount(), 0);
   windows[1].destroy();
   workspace.open.mock.mockImplementationOnce(async () => { throw new Error('service unavailable'); });
   app.emit('activate');

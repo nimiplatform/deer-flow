@@ -1906,6 +1906,13 @@ export interface Translations {
   settings: {
     title: string;
     description: string;
+    nimi: {
+      account: string;
+      link: string;
+      linkDescription: string;
+      configure: string;
+      modelDescription: string;
+    };
     models: {
       connectionSettings: string;
       importTitle: string;

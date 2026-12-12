@@ -25,6 +25,8 @@ import { I18nProvider } from "@/core/i18n/context";
 // drive the real panel and composer and control just the send outcome.
 
 const mocks = rs.hoisted(() => ({
+  openNimiSettings: rs.fn(),
+  models: [] as { name: string; display_name: string }[],
   createSidecarThread: rs.fn(),
   sendMessage: rs.fn(),
   toastError: rs.fn(),
@@ -46,9 +48,13 @@ rs.mock("sonner", () => ({
   toast: Object.assign(rs.fn(), { error: mocks.toastError }),
 }));
 
+rs.mock("@/components/workspace/settings/nimi-account-section", () => ({
+  openNimiSettings: mocks.openNimiSettings,
+}));
+
 rs.mock("@/core/models/hooks", () => ({
   useModels: () => ({
-    models: [],
+    models: mocks.models,
     tokenUsageEnabled: false,
     isLoading: false,
     isFetching: false,
@@ -151,6 +157,8 @@ async function settle() {
 }
 
 beforeEach(() => {
+  mocks.openNimiSettings.mockReset();
+  mocks.models = [];
   mocks.createSidecarThread.mockReset();
   mocks.sendMessage.mockReset();
   mocks.toastError.mockReset();
@@ -162,7 +170,33 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  rs.unstubAllEnvs();
   document.cookie = "locale=; max-age=0; path=/";
+});
+
+it("opens the trusted model settings without selecting or sending a side-chat draft", async () => {
+  rs.stubEnv("NEXT_PUBLIC_DEERFLOW_NIMI", "1");
+  mocks.models = [{ name: "catalog-entry", display_name: "Catalog entry" }];
+  render(renderPanel("sidecar-1"));
+  const input = await screen.findByRole<HTMLTextAreaElement>("textbox");
+  fireEvent.change(input, { target: { value: "my draft" } });
+  fireEvent.click(screen.getByRole("button", { name: "Configure models" }));
+  expect(mocks.openNimiSettings).toHaveBeenCalledWith("models");
+  expect(mocks.streamOptions).not.toHaveProperty("context.model_name");
+  expect(screen.queryByText("Catalog entry")).toBeNull();
+  expect(mocks.sendMessage).not.toHaveBeenCalled();
+  expect(input.value).toBe("my draft");
+});
+
+it("keeps catalog selection available for standalone side chats", async () => {
+  rs.stubEnv("NEXT_PUBLIC_DEERFLOW_NIMI", undefined);
+  mocks.models = [{ name: "catalog-entry", display_name: "Catalog entry" }];
+  render(renderPanel("sidecar-1"));
+  expect(await screen.findByText("Catalog entry")).toBeTruthy();
+  await waitFor(() => expect(mocks.streamOptions).toMatchObject({
+    context: { model_name: "catalog-entry" },
+  }));
+  expect(mocks.openNimiSettings).not.toHaveBeenCalled();
 });
 
 it("gives the sidecar send button its Chinese accessible name", async () => {

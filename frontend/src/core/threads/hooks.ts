@@ -428,7 +428,7 @@ export function buildRunContext({
   if (explicitThinking === undefined)
     modeDefaultFields.push("thinking_enabled");
   if (explicitEffort === undefined) modeDefaultFields.push("reasoning_effort");
-  return {
+  const runContext: Record<string, unknown> = {
     ...extraContext,
     ...ownedSettings,
     ...(typeof extraContext?.model_name === "string"
@@ -455,6 +455,12 @@ export function buildRunContext({
     ...(locale ? { locale } : {}),
     ...clientTimezoneContext(),
   };
+  if (process.env.NEXT_PUBLIC_DEERFLOW_NIMI === "1") {
+    delete runContext.model_name;
+    delete runContext.model_selection_requested;
+    delete runContext.subagent_model_name;
+  }
+  return runContext;
 }
 
 /**

@@ -48,6 +48,7 @@ export function useModelControl(owner: string, locale: string) {
 
   const prepare = useCallback(
     async (text: string): Promise<ModelControlDecision | null> => {
+      if (process.env.NEXT_PUBLIC_DEERFLOW_NIMI === "1") return null;
       if (!maySelectModel(text)) return null;
       if (abort.current)
         throw new Error("A model selection is already pending.");
