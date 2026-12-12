@@ -204,13 +204,16 @@ def test_backend_code_names_no_frontend_path_outside_the_backend_scope() -> None
 
 
 def _git(cwd: Path, *args: str) -> str:
-    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout
+    # After patch.dict restores the environment on Windows, empty Git config
+    # values survive in os.environ but not in the inherited process block.
+    return subprocess.run(["git", *args], cwd=cwd, env=os.environ.copy(), check=True, capture_output=True, text=True).stdout
 
 
 def _run_script(checkout: Path, event: str) -> dict[str, str]:
     result = subprocess.run(
         [sys.executable, "scripts/ci_changed_scopes.py", "--event", event],
         cwd=checkout,
+        env=os.environ.copy(),
         check=True,
         capture_output=True,
         text=True,

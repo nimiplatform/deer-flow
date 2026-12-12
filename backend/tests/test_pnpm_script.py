@@ -15,6 +15,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 PNPM_SCRIPT = REPO_ROOT / "scripts" / "pnpm.py"
 FRONTEND_DIR = REPO_ROOT / "frontend"
 PNPM_MODULE = runpy.run_path(str(PNPM_SCRIPT))
+PINNED_PNPM = json.loads((REPO_ROOT / "package.json").read_text(encoding="utf-8"))["packageManager"].removeprefix("pnpm@")
 
 
 def _write_fake_command(bin_dir: Path, name: str, label: str, exit_code: int = 0) -> Path:
@@ -65,7 +66,7 @@ def test_runner_prefers_direct_pnpm_and_forwards_arguments(tmp_path: Path):
     assert "via Corepack" not in result.stderr
 
 
-@pytest.mark.parametrize("direct_version", ["11.25.0", "10.26.2-rc.1"])
+@pytest.mark.parametrize("direct_version", ["11.25.0", f"{PINNED_PNPM}-rc.1"])
 def test_runner_uses_corepack_when_direct_pnpm_conflicts_with_package_manager(tmp_path: Path, direct_version: str):
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
@@ -102,7 +103,7 @@ def test_runner_rejects_mismatched_pnpm_without_corepack(tmp_path: Path):
 
     assert result.returncode == 127
     assert "pnpm 11.25.0 is on PATH" in result.stderr
-    assert "pins 10.26.2" in result.stderr
+    assert f"pins {PINNED_PNPM}" in result.stderr
 
 
 @pytest.mark.parametrize("package_content", [None, "{", "{}"])
@@ -135,7 +136,7 @@ def test_version_probe_does_not_read_stdin(monkeypatch):
 
     def fake_run(*args, **kwargs):
         calls.append(kwargs)
-        return SimpleNamespace(returncode=0, stdout="10.26.2\n")
+        return SimpleNamespace(returncode=0, stdout=f"{PINNED_PNPM}\n")
 
     monkeypatch.setitem(run_pnpm.__globals__, "find_pnpm_command", lambda: ["pnpm"])
     monkeypatch.setitem(run_pnpm.__globals__, "subprocess", SimpleNamespace(run=fake_run, DEVNULL=-3))
@@ -180,7 +181,7 @@ def test_runner_uses_corepack_pnpm_from_frontend_directory(tmp_path: Path):
     assert result.stderr.strip() == "Using pnpm via Corepack."
 
     package_json = json.loads((FRONTEND_DIR / "package.json").read_text(encoding="utf-8"))
-    assert package_json["packageManager"] == "pnpm@10.26.2"
+    assert package_json["packageManager"] == f"pnpm@{PINNED_PNPM}"
 
 
 def test_runner_uses_frontend_directory_when_called_from_repo_root(tmp_path: Path):

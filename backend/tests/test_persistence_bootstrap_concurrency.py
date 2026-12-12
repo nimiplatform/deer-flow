@@ -178,7 +178,9 @@ async def test_cancelled_bootstrap_keeps_sqlite_lock_until_alembic_worker_finish
     first = asyncio.create_task(bootstrap_schema(engine, backend="sqlite"))
     second: asyncio.Task[None] | None = None
     try:
-        assert await asyncio.to_thread(stamp_started.wait, 2), "bootstrap did not reach the Alembic stamp worker"
+        # Creating the empty database precedes the stamp. Measure lock ownership
+        # during cancellation independently of the host's schema creation speed.
+        assert await asyncio.to_thread(stamp_started.wait, 30), "bootstrap did not reach the Alembic stamp worker"
 
         first.cancel()
         await asyncio.sleep(0)
