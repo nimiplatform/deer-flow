@@ -1,6 +1,6 @@
 {
   "name": "deer-flow-nimi",
-  "version": "2.3.0-dev",
+  "version": "2.3.0",
   "private": true,
   "type": "module",
   "description": "Nimi desktop and web carriers for DeerFlow",

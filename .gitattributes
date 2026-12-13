@@ -44,3 +44,6 @@ Makefile text eol=lf
 
 # Preserve the upstream license byte for byte.
 LICENSE -text
+NIMI_APP.md text eol=lf
+NIMI_APP.*.md text eol=lf
+docs/nimi-release-notes.md text eol=lf

@@ -83,7 +83,7 @@ jobs:
     uses: ./.github/workflows/verify-versions.yml
 
   publish-chart:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.repository != 'nimiplatform/deer-flow' && startsWith(github.ref, 'refs/tags/v')
     needs: [verify-versions, validate-chart]
     runs-on: ubuntu-latest
     permissions:
