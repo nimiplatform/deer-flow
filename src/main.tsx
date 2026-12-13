@@ -8,6 +8,7 @@ import {
   listenShell,
   type NimiShellBootstrap,
 } from '@nimiplatform/app-shell/runtime';
+import { modelLabels } from './model-labels.js';
 import './styles.css';
 
 declare const __NIMI_APP_SHELL_BOOTSTRAP__: NimiShellBootstrap;
@@ -37,7 +38,12 @@ const unlistenMenu = listenShell('nimi.chrome.command', (event) => {
 });
 
 const language = navigator.language.startsWith('zh') ? 'zh' : 'en';
-document.documentElement.lang = language;
+function setLanguage(language: string) {
+  document.documentElement.lang = language;
+  if (shell?.bootstrap.aiSlots) shell.setDeclaredSlots(modelLabels(shell.bootstrap.aiSlots, language));
+}
+
+setLanguage(language);
 type Status = { currentUser: string | null; linked: boolean };
 
 function subscribeScope(notify: () => void) {
@@ -148,7 +154,7 @@ function Account({ zh }: { zh: boolean }) {
 const root = createRoot(document.getElementById('root')!);
 root.render(<Account zh={language === 'zh'} />);
 const unsubscribeSettings = window.deerflowSettings.subscribe(({ page, language, scheme }) => {
-  document.documentElement.lang = language;
+  setLanguage(language);
   document.documentElement.dataset.nimiScheme = scheme;
   root.render(<Account zh={language === 'zh-CN'} />);
   if (page === 'link') shell?.closeCenter();

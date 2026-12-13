@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import test from 'node:test';
+import { modelLabels } from '../src/model-labels.ts';
+
+test('changing the workspace language preserves model bindings and original labels', () => {
+  const slots = [{ slotId: 'transcribe', label: 'Speech Transcription', capabilityContract: 'audio.transcribe' }];
+  assert.deepEqual(modelLabels(slots, 'zh-CN'), [{ ...slots[0], label: '语音转写' }]);
+  assert.equal(modelLabels(slots, 'en-US')[0].label, 'Speech Transcription');
+});
 
 test('opening after a workspace exits uses the replacement service and window', async (t) => {
   const lifetimes = [];

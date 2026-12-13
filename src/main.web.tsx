@@ -5,6 +5,7 @@ import {
   type NimiAppScope,
 } from '@nimiplatform/app-shell';
 import { WebWorkspace } from './web-workspace.js';
+import { modelLabels } from './model-labels.js';
 import './styles.css';
 
 const language = navigator.language.startsWith('zh') ? 'zh' : 'en';
@@ -31,6 +32,8 @@ function WebAppFrame() {
     void waitForNimiShell({ signal: controller.signal })
       .then((element) => {
         if (controller.signal.aborted) return;
+        const slots = element.bootstrap.aiSlots;
+        if (slots) element.setDeclaredSlots(modelLabels(slots, language));
         const resetView = () => {
           setScope(null);
           setViewKey((prev) => (prev.startsWith('signed-out-') ? prev : `signed-out-${++resetSeq}`));
