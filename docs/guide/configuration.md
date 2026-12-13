@@ -1,6 +1,6 @@
 # Configuration
 
-In Nimi Home, open the Nimi button at the edge of the DeerFlow window and choose **AI Models**. Switching between Chinese and English changes the task names and keeps your model selections.
+In Nimi Home, open the Nimi button at the edge of the DeerFlow window and choose **AI Models**. Switching between Chinese and English changes the task names and keeps your model selections. For voice input, select **Speech Transcription**. DeerFlow reads the transcript from Nimi and lets the selected model use its own output format.
 
 Application SQL JSON writes normalize non-finite floats (`NaN`, `Infinity`, `-Infinity`) to `null` on SQLite and PostgreSQL, including DB-backed agent definitions and skill-mutation records. Existing rows are not rewritten.
 

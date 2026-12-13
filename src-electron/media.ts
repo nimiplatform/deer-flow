@@ -132,7 +132,7 @@ export async function generateMedia(
         mimeType: uploadedAudio.mimeType,
         language: media.language ?? '',
         prompt: '',
-        responseFormat: 'text',
+        responseFormat: '',
         inputs: [{ role: 'source', mediaKind: 'audio', ref: { artifactId: uploadedAudio.artifactId } }],
       };
       break;

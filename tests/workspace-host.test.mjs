@@ -9,6 +9,24 @@ test('changing the workspace language preserves model bindings and original labe
   assert.equal(modelLabels(slots, 'en-US')[0].label, 'Speech Transcription');
 });
 
+test('transcription uses its own slot and leaves the provider output format unset', async () => {
+  const { generateMedia } = await import('../.nimi/local/test-electron/media.js');
+  const submitted = new Error('stop after submission');
+  const services = { ai: {
+    artifacts: { uploadStream: async ({ mimeType }) => ({ artifactId: 'audio', mimeType }) },
+    scenarioJobs: { async submit(spec, options) {
+      assert.equal(spec.type, 'speech-transcribe');
+      assert.equal(spec.responseFormat, '');
+      assert.equal(spec.inputs[0].ref.artifactId, 'audio');
+      assert.equal(options.selection.slotId, 'transcribe');
+      throw submitted;
+    } },
+  } };
+  const audio = { mime: 'audio/wav', data: 'AQID' };
+  await assert.rejects(generateMedia(services, { kind: 'transcription', prompt: '', audio },
+    '.', new AbortController().signal), error => error === submitted);
+});
+
 test('opening after a workspace exits uses the replacement service and window', async (t) => {
   const lifetimes = [];
   const urls = [];
