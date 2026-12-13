@@ -1286,6 +1286,12 @@ async def test_queued_report_keeps_its_relative_attachment_reference(worker_gate
     assert (uploads / files["chart.png"].name).read_bytes() == chart
 
 
+async def _assert_unsupported_output_capture(runs, thread_id, run_id):
+    with pytest.raises(AgentRunError, match="Output capture requires POSIX") as refused:
+        await runs.coordination_artifacts(thread_id=thread_id, run_id=run_id)
+    assert refused.value.status_code == 422
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize("followup_report", [None, b"revised report"], ids=["text-followup", "same-name-file"])
 async def test_managed_worker_routes_followups_and_retains_the_producing_runs_file(worker_gateway, followup_report):
@@ -1339,7 +1345,9 @@ async def test_managed_worker_routes_followups_and_retains_the_producing_runs_fi
     finally:
         state.release_worker.set()
         (await direct).raise_for_status()
-    result = await _wait_for_worker(client, task_id, "task", "status", "succeeded")
+    # The queued input supersedes the first turn even when its report cannot be captured.
+    capture_failed = os.name != "posix" and followup_report is not None
+    result = await _wait_for_worker(client, task_id, "task", "status", "failed" if capture_failed else "succeeded")
     final_run = result["execution"]["run_id"]
     assert final_run != run and result["task"]["result_ref"] == f"{thread_url}/runs/{final_run}/messages"
     assert (await direct).raise_for_status().json()["run_id"] == final_run
@@ -1349,6 +1357,13 @@ async def test_managed_worker_routes_followups_and_retains_the_producing_runs_fi
     assert [(item["run_id"], item["status"]) for item in admitted] == [(final_run, "admitted")] * 3
     artifact_list = f"{url}/{task_id}/artifacts"
     artifacts = (await client.get(artifact_list)).raise_for_status().json()
+    if os.name != "posix":
+        assert result["execution"]["status"] == ("delivery_failed" if capture_failed else "success")
+        assert artifacts == result["execution"]["artifacts"] == []
+        await _assert_unsupported_output_capture(runs, thread, run)
+        if followup_report is not None:
+            await _assert_unsupported_output_capture(runs, thread, final_run)
+        return
     expected_versions = [(run, 1, b"original report")]
     if followup_report:
         expected_versions.append((final_run, 2, followup_report))
@@ -1932,20 +1947,24 @@ async def test_bound_channel_grant_is_invalid_after_reconnect_and_owner_can_reau
     assert (await client.get(url)).json()["authorization_required"] is True
 
 
+_requires_captured_attachments = pytest.mark.skipif(os.name != "posix", reason="Feishu attachment delivery requires POSIX descriptor-confined output capture")
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "delivery",
     [
-        "retry",
+        pytest.param("retry", marks=_requires_captured_attachments),
         "rebind",
         "mute",
         "muted-at-settlement",
         "mute-reenable-during-binding-lookup",
         "preference-unavailable-after-binding-lookup",
-        "mute-reenable-during-artifact-read",
-        "mute-reenable-during-upload",
-        "upload-transport-down",
-        "upload-rejected",
+        pytest.param("mute-reenable-during-artifact-read", marks=_requires_captured_attachments),
+        pytest.param("mute-reenable-during-upload", marks=_requires_captured_attachments),
+        pytest.param("upload-transport-down", marks=_requires_captured_attachments),
+        pytest.param("upload-rejected", marks=_requires_captured_attachments),
+        pytest.param("capture-unsupported", marks=pytest.mark.skipif(os.name != "nt", reason="Windows refuses host output capture")),
     ],
 )
 async def test_feishu_private_task_receipt_and_proactive_delivery(worker_gateway, monkeypatch, tmp_path, delivery):
@@ -1972,7 +1991,7 @@ async def test_feishu_private_task_receipt_and_proactive_delivery(worker_gateway
     from deerflow.persistence.notification_deliveries.model import NotificationDeliveryRow
     from deerflow.persistence.user.im_notifications import DISABLED_BY_OWNER, ImNotificationPreferencesRepository
 
-    client, _, state, entered, owner = worker_gateway
+    client, runs, state, entered, owner = worker_gateway
     tasks = state.coordination_workers
     connections = tasks._connections
     binding = dict(owner_user_id=owner, provider="feishu", external_account_id="ou_test", workspace_id="oc_private", metadata={"chat_id": "oc_private", "chat_type": "p2p"})
@@ -2104,7 +2123,7 @@ async def test_feishu_private_task_receipt_and_proactive_delivery(worker_gateway
         if delivery == "muted-at-settlement":
             await preferences.patch(owner, {"feishu": False})
         state.release_worker.set()
-        final = await _wait_for_worker(client, task_id, "task", "status", "succeeded")
+        final = await _wait_for_worker(client, task_id, "task", "status", "succeeded" if os.name == "posix" else "failed")
         assert "channel_origin" not in final["task"]
         assert len(final["children"]) == 2
         planner = await state.run_store.get(final["execution"]["run_id"], user_id=owner)
@@ -2120,6 +2139,23 @@ async def test_feishu_private_task_receipt_and_proactive_delivery(worker_gateway
         await worker().run_once(now=datetime.now(UTC))
         async with sessions() as session:
             rows = (await session.scalars(select(NotificationDeliveryRow).filter_by(source_kind="coordination_task").order_by(NotificationDeliveryRow.created_at))).all()
+        if os.name != "posix":
+            assert uploads == []
+            assert all(child["status"] == "failed" for child in final["children"])
+            for row in rows:
+                assert row.event == "failed" and row.payload_json["results"] == [] and row.payload_json["attachment_count"] == 0
+        if delivery == "capture-unsupported":
+            for child in final["children"]:
+                view = (await client.get(f"/api/coordination/tasks/{child['id']}")).raise_for_status().json()
+                execution = view["execution"]
+                assert execution["status"] == "delivery_failed" and execution["artifacts"] == []
+                await _assert_unsupported_output_capture(runs, view["assignment"]["thread_id"], execution["run_id"])
+            (row,) = rows
+            (card,) = sent
+            assert row.status == "sent"
+            assert card["receive_id"] == "oc_private" and card["msg_type"] == "interactive"
+            assert json.loads(card["content"])["elements"] == [{"tag": "markdown", "content": f"Task ID: {task_id}\nStatus: failed"}]
+            return
         if upload_failure is not None:
             assert len(uploads) == 2
             assert [message["msg_type"] for message in sent] == ["interactive"]
@@ -2131,8 +2167,8 @@ async def test_feishu_private_task_receipt_and_proactive_delivery(worker_gateway
             assert sorted(message["msg_type"] for message in sent) == ["file", "file", "interactive"]
             return
         if delivery == "preference-unavailable-after-binding-lookup":
-            assert [message["msg_type"] for message in sent] == ["file", "file"]
-            assert len(rows) == 3
+            assert [message["msg_type"] for message in sent] == (["file", "file"] if os.name == "posix" else [])
+            assert len(rows) == (3 if os.name == "posix" else 1)
             card = rows[0]
             assert (card.status, card.attempts, card.parked_attempts) == ("pending", 0, 1)
             assert card.last_error == "could not verify notification preference"
@@ -2148,7 +2184,7 @@ async def test_feishu_private_task_receipt_and_proactive_delivery(worker_gateway
             if delivery == "muted-at-settlement":
                 assert rows == []
             else:
-                assert len(rows) == 3
+                assert len(rows) == (3 if os.name == "posix" else 1)
                 assert all(row.status == "failed" and row.claim_token is None for row in rows)
                 if delivery != "rebind":
                     assert all(row.last_error == DISABLED_BY_OWNER for row in rows)

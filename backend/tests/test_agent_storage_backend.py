@@ -295,14 +295,19 @@ def test_file_create_race_maps_file_exists_to_agent_exists(tmp_path, monkeypatch
 
     monkeypatch.setattr(paths_module, "_paths", None)
 
+    mkdir = pathlib.Path.mkdir
+
     def _racing_mkdir(self, *args, **kwargs):
-        raise FileExistsError(str(self))
+        if self.name == "racy":
+            mkdir(self)
+        return mkdir(self, *args, **kwargs)
 
     monkeypatch.setattr(pathlib.Path, "mkdir", _racing_mkdir)
 
     fs = FileAgentStore()
     with pytest.raises(AgentExistsError):
         fs.create("racy", {"name": "racy"}, "soul", user_id="u1")
+    assert (tmp_path / "users" / "u1" / "agents" / "racy").is_dir()
 
 
 # -- graph-subprocess config resolution (db backend's core cross-process invariant) --

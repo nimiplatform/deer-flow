@@ -10,8 +10,10 @@ and lazily imports the Textual app only when actually launching the UI, so the
 from __future__ import annotations
 
 import argparse
+import errno
 import json
 import os
+import stat
 import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -281,6 +283,18 @@ def _error_text(exc: Exception) -> str:
     return str(exc) or type(exc).__name__
 
 
+def _is_closed_stdout(error: OSError) -> bool:
+    if isinstance(error, BrokenPipeError):
+        return True
+    # Windows can report EINVAL when the consumer closes its end of a pipe.
+    if sys.platform != "win32" or error.errno != errno.EINVAL:
+        return False
+    try:
+        return stat.S_ISFIFO(os.fstat(sys.stdout.fileno()).st_mode)
+    except (AttributeError, OSError, ValueError):
+        return False
+
+
 def _silence_closed_stdout() -> None:
     """Prevent the interpreter's shutdown flush from raising on a closed pipe.
 
@@ -339,7 +353,9 @@ def _report_json_error(error_text: str) -> int:
     try:
         sys.stdout.write(json.dumps({"type": "error", "data": {"message": error_text}}, ensure_ascii=False, default=str) + "\n")
         sys.stdout.flush()
-    except BrokenPipeError:
+    except OSError as error:
+        if not _is_closed_stdout(error):
+            raise
         _silence_closed_stdout()
     return 1
 
@@ -360,7 +376,9 @@ def _run_print(plan: LaunchPlan) -> int:
         return 1
     try:
         print(outcome.answer(), flush=True)
-    except BrokenPipeError:
+    except OSError as error:
+        if not _is_closed_stdout(error):
+            raise
         _silence_closed_stdout()
         return 1
     if (error_text := outcome.error_text()) is not None:

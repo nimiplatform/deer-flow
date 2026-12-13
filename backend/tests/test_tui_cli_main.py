@@ -1,5 +1,6 @@
 """Integration tests for ``main`` dispatch (headless paths), with a fake session."""
 
+import errno
 import json
 import os
 from contextlib import suppress
@@ -203,6 +204,17 @@ def test_main_print_broken_pipe_exits_without_traceback(monkeypatch, capsys):
         with suppress(BrokenPipeError):
             stdout.close()
     assert capsys.readouterr().err == ""
+
+
+def test_main_print_keeps_invalid_output_errors_on_regular_files(tmp_path, monkeypatch):
+    def invalid_write(_text):
+        raise OSError(errno.EINVAL, "invalid output")
+
+    monkeypatch.setattr(cli, "_make_session", _FakeSession)
+    with (tmp_path / "result.txt").open("w", encoding="utf-8") as output:
+        monkeypatch.setattr(cli.sys, "stdout", SimpleNamespace(write=invalid_write, fileno=output.fileno, flush=output.flush, isatty=output.isatty))
+        with pytest.raises(OSError, match="invalid output"):
+            cli.main(["--print", "hello"])
 
 
 def test_main_json_broken_pipe_error_record_fails_silently(monkeypatch):

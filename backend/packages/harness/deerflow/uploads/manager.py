@@ -21,7 +21,7 @@ from urllib.parse import quote
 from deerflow.config.paths import VIRTUAL_PATH_PREFIX, get_paths
 from deerflow.runtime.user_context import get_effective_user_id
 from deerflow.utils.file_lock import exclusive_file_lock
-from deerflow.utils.host_paths import windows_incompatible_segment
+from deerflow.utils.host_paths import extended_length_path, windows_incompatible_segment
 from deerflow.utils.thread_id import validate_thread_id
 
 
@@ -681,6 +681,7 @@ def apply_upload_sandbox_permits(file_path: os.PathLike[str] | str, extra_mode_b
     symlink during validation is skipped; other permission errors propagate so
     callers do not report an upload the sandbox still cannot access.
     """
+    file_path = extended_length_path(Path(file_path))
     try:
         file_stat = os.lstat(file_path)
     except (FileNotFoundError, NotADirectoryError):
@@ -811,6 +812,7 @@ def delete_file_safe(base_dir: Path, filename: str) -> dict:
     """
     file_path = base_dir / filename
     validate_path_traversal(file_path, base_dir)
+    file_path = extended_length_path(file_path)
 
     if file_path.is_symlink() or not file_path.is_file():
         raise FileNotFoundError(f"File not found: {filename}")

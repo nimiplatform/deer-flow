@@ -370,7 +370,9 @@ class Paths:
         """
         root = self.thread_dir(sandbox_data_thread_id(thread_id), user_id=user_id)
         if isinstance(thread_id, SkillSandboxScope):
-            return root / "subagent_skills_views" / thread_id
+            # The policy digest plus the projection lock can exceed MAX_PATH
+            # before a single skill has been materialized.
+            return extended_length_path(root / "subagent_skills_views" / thread_id)
         return root / "skills_view"
 
     def host_thread_skills_view_dir(self, thread_id: str, *, user_id: str) -> str:

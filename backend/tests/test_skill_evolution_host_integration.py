@@ -1,12 +1,13 @@
 """Real SQLite, host assembly, evidence, projection and public-only consumer."""
 
 import importlib.util
+import os
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from deerflow_extension_api import ExtensionData, ExtensionRuntimeDeps, HostPolicySnapshot
-from sqlalchemy import create_engine
+from deerflow_extension_api import ExtensionData, ExtensionRuntimeDeps, HostCapabilityError, HostPolicySnapshot
+from sqlalchemy import create_engine, select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from deerflow.config.database_config import DatabaseConfig
@@ -16,6 +17,7 @@ from deerflow.extensions.loader import ExtensionSpec
 from deerflow.persistence.base import Base
 from deerflow.persistence.run import RunRepository
 from deerflow.persistence.run.model import RunRow
+from deerflow.persistence.skill_mutations.model import SkillAssetRow, SkillOperationRow, SkillOwnerRow, SkillProposalRow
 from deerflow.persistence.user.model import UserRow
 from deerflow.runtime.events.store.db import DbRunEventStore
 from deerflow.skills.mutations.scanner import CandidateScanner, ScanVerdict
@@ -29,7 +31,7 @@ async def test_public_consumer_end_to_end_and_plugin_removed_restart(tmp_path, m
     root = storage.get_custom_skill_dir("example")
     root.mkdir(parents=True)
     content = "---\nname: example\ndescription: A sample skill\n---\nOriginal body.\n"
-    (root / "SKILL.md").write_text(content, encoding="utf-8")
+    (root / "SKILL.md").write_text(content, encoding="utf-8", newline="")
     database = DatabaseConfig(backend="sqlite", sqlite_dir=str(tmp_path))
     engine = create_engine(database.app_sync_sqlalchemy_url)
     Base.metadata.create_all(engine)
@@ -62,6 +64,17 @@ async def test_public_consumer_end_to_end_and_plugin_removed_restart(tmp_path, m
     config = SimpleNamespace(database=database, plugins=[spec])
     host = HostCapabilities(config, RunRepository(sf), DbRunEventStore(sf), root=tmp_path, storage_factory=lambda _: storage)
     try:
+        if os.name != "posix":
+            with pytest.raises(HostCapabilityError, match="UNSUPPORTED_TOPOLOGY"):
+                await host.start()
+            assert host.bindings[spec.use][1] is None
+            assert host.runtime is None and host.recovery is None
+            assert not (tmp_path / ".skill-mutations-gateway.lock").exists()
+            assert (root / "SKILL.md").read_bytes() == content.encode("utf-8")
+            async with sf() as session:
+                for model in (SkillOwnerRow, SkillAssetRow, SkillProposalRow, SkillOperationRow):
+                    assert await session.scalar(select(model).limit(1)) is None
+            return
         await host.start()
         evidence, mutations = host.bindings[spec.use]
         deps = ExtensionRuntimeDeps(app_store=ExtensionData("fixture"), policy=HostPolicySnapshot(), completed_run_evidence=evidence, skill_mutations=mutations)

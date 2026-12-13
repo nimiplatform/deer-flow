@@ -15,6 +15,7 @@ import pytest
 
 from deerflow.sandbox.local import local_sandbox as local
 from deerflow.utils import atomic_write, file_revision_metadata
+from deerflow.utils.host_paths import extended_length_path
 
 requires_atomic_revision = pytest.mark.skipif(sys.platform not in {"darwin", "linux"}, reason="Atomic revisions are scoped to Linux/macOS")
 
@@ -289,11 +290,14 @@ def test_symlink_write_updates_target_not_link(tmp_path, sandbox, mapped):
 
 def test_max_length_filename_can_be_overwritten(tmp_path, sandbox):
     name = "r" * 240 + ".md"
-    target = tmp_path / name
+    root = extended_length_path(tmp_path)
+    target = root / name
     target.write_bytes(b"old\n")
-    sandbox.write_file(f"/mnt/user-data/outputs/{name}", "new\n")
+    virtual = f"/mnt/user-data/outputs/{name}"
+    sandbox.write_file(virtual, "new\n")
     assert target.read_bytes() == b"new\n"
-    assert list(tmp_path.iterdir()) == [target]
+    assert sandbox.read_file(virtual) == "new\n"
+    assert list(root.iterdir()) == [target]
 
 
 def _darwin_acl_bytes(path):

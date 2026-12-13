@@ -619,19 +619,26 @@ _GATEWAY_LOGS = ("gateway-a.log", "gateway-b.log")
 _NGINX_LOGS = ("nginx.log", "nginx-error.log", "nginx-access.log")
 
 
+def _run_logs(tmp_path: Path, args: tuple[str, ...], files: tuple[str, ...]) -> subprocess.CompletedProcess[str]:
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    shutil.copy2(SHELL_PATH, scripts)
+    logs = tmp_path / "state" / "logs"
+    logs.mkdir(parents=True)
+    for name in files:
+        (logs / name).write_text(f"line from {name}\n", encoding="utf-8", newline="\n")
+    env = {key: value for key, value in os.environ.items() if key not in {"BASH_ENV", "ENV"}}
+    env["DEERFLOW_MI_STATE_DIR"] = str(tmp_path / "state")
+    return subprocess.run([require_script_bash(), "scripts/dev_multi_instance.sh", "logs", *args], cwd=tmp_path, capture_output=True, encoding="utf-8", timeout=30, env=env)
+
+
 @pytest.mark.parametrize(
     ("args", "expected"),
     [((), _GATEWAY_LOGS), (("b",), ("gateway-b.log",)), (("nginx",), _NGINX_LOGS), (("all",), _GATEWAY_LOGS + _NGINX_LOGS)],
     ids=["default", "b", "nginx", "all"],
 )
 def test_shell_script_logs_prints_the_selected_files(tmp_path, args, expected):
-    logs = tmp_path / "state" / "logs"
-    logs.mkdir(parents=True)
-    for name in _GATEWAY_LOGS + _NGINX_LOGS:
-        (logs / name).write_text(f"line from {name}\n", encoding="utf-8")
-    env = {**os.environ, "DEERFLOW_MI_STATE_DIR": str(tmp_path / "state")}
-
-    result = subprocess.run([require_script_bash(), str(SHELL_PATH), "logs", *args], capture_output=True, text=True, timeout=30, env=env)
+    result = _run_logs(tmp_path, args, _GATEWAY_LOGS + _NGINX_LOGS)
 
     assert result.returncode == 0, result.stderr
     headers = [line.removeprefix("==> ").removesuffix(" <==") for line in result.stdout.splitlines() if line.startswith("==> ")]
@@ -643,13 +650,7 @@ def test_shell_script_logs_prints_the_selected_files(tmp_path, args, expected):
 @pytest.mark.parametrize(("args", "expected"), [(("all",), _GATEWAY_LOGS), (("nginx",), ())], ids=["all", "nginx"])
 def test_shell_script_logs_skips_nginx_files_when_nginx_never_started(tmp_path, args, expected):
     # start_nginx bails on a missing binary or busy port, leaving only Gateway logs.
-    logs = tmp_path / "state" / "logs"
-    logs.mkdir(parents=True)
-    for name in _GATEWAY_LOGS:
-        (logs / name).write_text(f"line from {name}\n", encoding="utf-8")
-    env = {**os.environ, "DEERFLOW_MI_STATE_DIR": str(tmp_path / "state")}
-
-    result = subprocess.run([require_script_bash(), str(SHELL_PATH), "logs", *args], capture_output=True, text=True, timeout=30, env=env)
+    result = _run_logs(tmp_path, args, _GATEWAY_LOGS)
 
     assert result.returncode == 0, result.stderr
     headers = [line.removeprefix("==> ").removesuffix(" <==") for line in result.stdout.splitlines() if line.startswith("==> ")]
