@@ -19,13 +19,11 @@ name: Nightly Build
 # nightly images with no values overrides.
 #
 # Restricted to the upstream repo: every job is gated on
-# `github.repository == 'bytedance/deer-flow'`, so a scheduled run or manual
+# `github.repository == 'bytedance/deer-flow'`, so a manual
 # dispatch on a fork skips all jobs rather than pushing to the fork's own GHCR
-# namespace. Scheduled workflows also only fire on the default branch.
+# namespace.
 
 on:
-  schedule:
-    - cron: "0 16 * * *" # 16:00 UTC daily (adjust as needed)
   workflow_dispatch:
 
 concurrency:

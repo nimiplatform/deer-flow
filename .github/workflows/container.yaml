@@ -7,6 +7,7 @@ on:
 
 jobs:
   verify-versions:
+    if: github.repository != 'nimiplatform/deer-flow'
     # Gate the release: every version source must match the v* tag. A forgotten
     # bump in Chart.yaml, pyproject.toml, or package.json, or a stale
     # backend/uv.lock, fails here and skips all image builds. See

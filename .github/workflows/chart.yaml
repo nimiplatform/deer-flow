@@ -31,7 +31,7 @@ jobs:
     # config_version before merge / publish. A broken chart published under a
     # vX.Y.Z tag is an immutable OCI artifact (GHCR won't let you overwrite
     # --version), so a regression must fail here, not on install.
-    if: github.event_name == 'pull_request' || startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'pull_request' || (github.repository != 'nimiplatform/deer-flow' && startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -79,7 +79,7 @@ jobs:
     # bump in Chart.yaml, pyproject.toml, or package.json, or a stale
     # backend/uv.lock, fails here and skips the publish. See
     # scripts/verify_versions.sh.
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.repository != 'nimiplatform/deer-flow' && startsWith(github.ref, 'refs/tags/v')
     uses: ./.github/workflows/verify-versions.yml
 
   publish-chart:
