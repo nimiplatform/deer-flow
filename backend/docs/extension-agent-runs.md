@@ -138,3 +138,10 @@ bytes append-only with SHA-256, approves exact versions, and serves preview and
 approved consumer reads from the same snapshot (16 KiB chunks). File versions are
 owner/workflow scoped; consumers cannot use an unapproved version. See the workflow
 extension README for limits and `captureArtifact` / `readArtifact` examples.
+
+Output capture requires a POSIX host that can open each path component
+relative to a directory descriptor without following links. Windows rejects
+capture with `422`. A worker that needs those files reports delivery failure.
+A status notification can still arrive, but it carries no file or result text.
+Run attachment delivery tests on Linux and keep the Windows rejection checks
+when changing this boundary.

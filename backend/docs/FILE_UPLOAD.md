@@ -35,6 +35,8 @@ POST /api/threads/{thread_id}/uploads
 
 规范化后的文件名只要仍含冒号也会被拒绝，避免 Windows 把 `notes.txt:hidden` 当成 `notes.txt` 的 NTFS Alternate Data Stream 而不是新文件。盘符绝对路径会先去掉目录部分，例如 `C:/reports/report.txt` 在 Linux、macOS 和 Windows 上都得到 `report.txt`；盘符相对写法 `C:report.txt` 在 Windows 上去掉盘符后得到 `report.txt`，在 Linux 和 macOS 上则因 basename 仍含冒号而被拒绝。这里拒绝的是会写入宿主或沙箱文件的名称；POSIX 文件系统上的普通文件即使允许冒号，也不应把该名称用于跨平台上传。
 
+Windows 上，上传目录和文件名合起来可能超过系统默认路径长度。网关在本地文件操作时使用扩展路径，上传结果和沙箱挂载仍使用普通路径。重名文件会保留原件，新增副本会在文件名的 255 字节预算内添加序号。删除时如果只改变了文件名的大小写，远端副本仍按实际保存的名称删除。
+
 其他不安全文件名按文件跳过，不会让单文件上传整批返回 `400`。如果批次里只有不安全文件，HTTP 响应仍为 `200`，但 `success` 为 `false`、`files` 为空，原始名称会列入 `skipped_files`。混合批次只要至少有一个文件成功，`success` 就是 `true`；客户端仍必须检查 `skipped_files` 和 `files`，不能只看 `success`。例如同时上传 `readme.txt` 和 `10:30.txt` 时，响应可以是：
 
 ```json

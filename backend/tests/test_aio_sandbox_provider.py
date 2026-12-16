@@ -613,7 +613,9 @@ def test_subagent_skill_scope_keeps_aio_data_mounts_on_the_parent_thread(tmp_pat
 
     assert provider._sandbox_id_for_thread(scope, user_id) != provider._sandbox_id_for_thread(thread_id, user_id)
     assert provider._get_thread_mounts(scope, user_id=user_id) == provider._get_thread_mounts(thread_id, user_id=user_id)
-    assert set(provider._get_skills_mounts(scope, user_id=user_id)) == {(str(root / category), f"/mnt/skills/{category}", True) for category in categories}
+    # Only local file access uses the Windows extended path namespace.
+    mount_root = tmp_path / "home" / "users" / user_id / "threads" / thread_id / "subagent_skills_views" / scope
+    assert set(provider._get_skills_mounts(scope, user_id=user_id)) == {(str(mount_root / category), f"/mnt/skills/{category}", True) for category in categories}
 
 
 def test_policy_scoped_sandbox_identity_changes_with_skills_container_root(

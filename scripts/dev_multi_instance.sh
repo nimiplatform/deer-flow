@@ -20,10 +20,11 @@ HELPER="$REPO_ROOT/scripts/dev_multi_instance.py"
 
 STATE_DIR="${DEERFLOW_MI_STATE_DIR:-$REPO_ROOT/.deer-flow/multi-instance}"
 # Gateways run from backend/, so every path handed to them must be absolute.
-case "$STATE_DIR" in
-    /*) ;;
-    *) STATE_DIR="$PWD/$STATE_DIR" ;;
-esac
+if command -v cygpath >/dev/null 2>&1; then
+    STATE_DIR="$(cygpath -au -- "$STATE_DIR")"
+elif [[ "$STATE_DIR" != /* ]]; then
+    STATE_DIR="$PWD/$STATE_DIR"
+fi
 GATEWAY_A_PORT="${DEERFLOW_MI_GATEWAY_A_PORT:-8001}"
 GATEWAY_B_PORT="${DEERFLOW_MI_GATEWAY_B_PORT:-8011}"
 NGINX_PORT="${DEERFLOW_MI_NGINX_PORT:-2027}"

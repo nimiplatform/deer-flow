@@ -20,6 +20,16 @@ from deerflow.runtime.runs.store.base import (
 )
 
 
+def _next_updated_at(run: dict[str, Any] | None, now: datetime) -> str:
+    # Approval restoration compares updated_at to the answered version. Later
+    # writes must advance it even when the clock stalls or moves backwards.
+    if run is not None:
+        previous = datetime.fromisoformat(run["updated_at"])
+        if now <= previous:
+            now = previous + timedelta(microseconds=1)
+    return now.isoformat()
+
+
 class MemoryRunStore(RunStore):
     supports_run_inputs = True
 
@@ -108,7 +118,7 @@ class MemoryRunStore(RunStore):
         evidence_agent_id=None,
         idempotency_request=None,
     ):
-        now = datetime.now(UTC).isoformat()
+        now = datetime.now(UTC)
         existing = self._runs.get(run_id)
         self._runs[run_id] = {
             "run_id": run_id,
@@ -126,8 +136,8 @@ class MemoryRunStore(RunStore):
             "error": error,
             "stop_reason": stop_reason,
             "goal_verdict": copy.deepcopy(goal_verdict),
-            "created_at": created_at or now,
-            "updated_at": now,
+            "created_at": created_at or now.isoformat(),
+            "updated_at": _next_updated_at(existing, now),
             "owner_worker_id": owner_worker_id,
             "lease_expires_at": lease_expires_at,
             "idempotency_key": idempotency_key,
@@ -307,7 +317,7 @@ class MemoryRunStore(RunStore):
     async def update_model_name(self, run_id, model_name):
         if run_id in self._runs:
             self._runs[run_id]["model_name"] = model_name
-            self._runs[run_id]["updated_at"] = datetime.now(UTC).isoformat()
+            self._runs[run_id]["updated_at"] = _next_updated_at(self._runs[run_id], datetime.now(UTC))
             self._mark_changed(self._runs[run_id])
 
     async def delete(self, run_id, *, user_id=None):
@@ -352,7 +362,7 @@ class MemoryRunStore(RunStore):
                 continue
             if value is not None:
                 run[key] = copy.deepcopy(value) if key == "goal_verdict" else value
-        run["updated_at"] = datetime.now(UTC).isoformat()
+        run["updated_at"] = _next_updated_at(run, datetime.now(UTC))
         self._mark_changed(run)
         return True
 

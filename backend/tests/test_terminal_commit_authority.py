@@ -237,6 +237,36 @@ async def test_restore_approval_answer_rejects_stale_committed_version():
 
 
 @pytest.mark.anyio
+async def test_same_tick_writes_invalidate_approval_restore(monkeypatch):
+    store = MemoryRunStore()
+    manager = RunManager(store=store)
+    paused = await manager.create_or_reject("thread", metadata={"hitl_approval": {"request_id": "approval-1"}})
+    await manager.set_status(paused.run_id, RunStatus.waiting_for_input)
+    answer = await manager.mark_approval_answered("thread")
+    assert answer is not None
+    answered_at = datetime.fromisoformat(answer.answered_updated_at)
+
+    class FrozenClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return answered_at.astimezone(tz)
+
+    # A replacement snapshot and subsequent writes can all share the answer's clock tick.
+    monkeypatch.setattr("deerflow.runtime.runs.store.memory.datetime", FrozenClock)
+    replacement = await store.put(paused.run_id, thread_id="thread", status="success", metadata={"new": True})
+    replaced_at = datetime.fromisoformat(replacement["updated_at"])
+    assert await store.update_run_completion(paused.run_id, status="success", total_tokens=7)
+    completed_at = datetime.fromisoformat((await store.get(paused.run_id))["updated_at"])
+    await store.update_model_name(paused.run_id, "model")
+
+    assert await manager.restore_approval_answer(answer) is False
+    current = await store.get(paused.run_id)
+    assert current["status"] == "success"
+    assert current["metadata"] == {"new": True}
+    assert answered_at < replaced_at < completed_at < datetime.fromisoformat(current["updated_at"])
+
+
+@pytest.mark.anyio
 async def test_mark_approval_answered_acknowledges_worker_finalization_before_store_io():
     store = MemoryRunStore()
     manager = manager_for(store)

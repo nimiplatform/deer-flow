@@ -259,8 +259,8 @@ def _real_docker() -> str:
 def _operator_locations(root: Path) -> dict[str, Path]:
     """Config and state outside the checkout defaults, in provisioner mode so sandbox detection shows which config was read."""
     root.mkdir(parents=True, exist_ok=True)
-    (root / "config.yaml").write_text("sandbox:\n  use: deerflow.community.aio_sandbox:AioSandboxProvider\n  provisioner_url: http://provisioner:8002\n", encoding="utf-8")
-    (root / "extensions_config.json").write_text('{"mcpServers":{},"skills":{}}\n', encoding="utf-8")
+    (root / "config.yaml").write_text("sandbox:\n  use: deerflow.community.aio_sandbox:AioSandboxProvider\n  provisioner_url: http://provisioner:8002\n", encoding="utf-8", newline="\n")
+    (root / "extensions_config.json").write_text('{"mcpServers":{},"skills":{}}\n', encoding="utf-8", newline="\n")
     return {"DEER_FLOW_HOME": root / "home", "DEER_FLOW_CONFIG_PATH": root / "config.yaml", "DEER_FLOW_EXTENSIONS_CONFIG_PATH": root / "extensions_config.json"}
 
 
@@ -269,14 +269,14 @@ def _render_deploy(tmp_path: Path, worktree: Path, *, command: str = "start", sh
     docker = _real_docker()
     bin_dir = tmp_path / "rendering-bin"
     bin_dir.mkdir(exist_ok=True)
-    (bin_dir / "docker").write_text(_RENDERING_DOCKER, encoding="utf-8")
+    (bin_dir / "docker").write_text(_RENDERING_DOCKER, encoding="utf-8", newline="\n")
     (bin_dir / "docker").chmod(0o755)
     rendered = tmp_path / "rendered-project.json"
     action_args = tmp_path / "action-args.txt"
     calls = tmp_path / "docker-calls.txt"
 
     env = os.environ.copy()
-    for key in (*PATH_KEYS, *deploy_secret_tests.SECRETS, "DEER_FLOW_COMPOSE_ENV_FILE", "UV_EXTRAS"):
+    for key in (*PATH_KEYS, *deploy_secret_tests.SECRETS, "DEER_FLOW_COMPOSE_ENV_FILE", "UV_EXTRAS", "BASH_ENV", "ENV"):
         env.pop(key, None)
     env.update(
         PATH=f"{bin_dir}{os.pathsep}{env['PATH']}",
@@ -286,7 +286,7 @@ def _render_deploy(tmp_path: Path, worktree: Path, *, command: str = "start", sh
         CAPTURE_DOCKER_CALLS=str(calls),
     )
     env.update(shell_env or {})
-    result = subprocess.run([BASH, str(worktree / "scripts" / "deploy.sh"), command], cwd=cwd or worktree, env=env, text=True, capture_output=True, check=False, timeout=180)
+    result = subprocess.run([BASH, str(worktree / "scripts" / "deploy.sh"), command], cwd=cwd or worktree, env=env, encoding="utf-8", capture_output=True, check=False, timeout=180)
     assert result.returncode == 0, result.stdout + result.stderr
     return json.loads(rendered.read_text(encoding="utf-8")), action_args.read_text(encoding="utf-8").splitlines(), calls.read_text(encoding="utf-8").splitlines()
 
@@ -344,7 +344,7 @@ def _dotenv_lines(locations: dict[str, Path], spelling: str) -> str:
 
 def _render_directly(env_file: Path, worktree: Path) -> dict:
     """The project a direct ``docker compose --env-file`` run of the same file renders."""
-    env = {key: value for key, value in os.environ.items() if key not in PATH_KEYS}
+    env = {key: value for key, value in os.environ.items() if key not in (*PATH_KEYS, *deploy_secret_tests.SECRETS, "DEER_FLOW_COMPOSE_ENV_FILE")}
     env.update(BETTER_AUTH_SECRET="direct", DEER_FLOW_INTERNAL_AUTH_TOKEN="direct")
     command = [_real_docker(), "compose", "--env-file", str(env_file), "-f", str(worktree / "docker" / "docker-compose.yaml"), "config", "--format", "json"]
     return json.loads(subprocess.run(command, cwd=worktree, env=env, text=True, capture_output=True, check=True, timeout=60).stdout)
@@ -356,7 +356,8 @@ def _render_directly(env_file: Path, worktree: Path) -> dict:
         ("default", "plain", "operator"),
         ("selected", "plain", "operator"),
         ("default", "compose-forms", "operator"),
-        ("default", "plain", "operator dir & <long> name that runs well past eighty columns of rendered yaml"),
+        # Windows forbids angle brackets. The ampersand still exercises Compose's JSON escaping.
+        ("default", "plain", f"operator dir & {'(long)' if os.name == 'nt' else '<long>'} name that runs well past eighty columns of rendered yaml"),
         ("default", "single-quoted", "operator $HOME $$ dir"),
         pytest.param("default", "escaped", "operator\ttab dir", marks=pytest.mark.skipif(os.name == "nt", reason="Windows file names cannot hold a tab")),
     ],
@@ -374,7 +375,7 @@ def test_deploy_takes_runtime_paths_from_the_env_file(tmp_path, selection, spell
         env_file = worktree / "profiles" / "stage.env"
         env_file.parent.mkdir()
         shell_env["DEER_FLOW_COMPOSE_ENV_FILE"] = "profiles/stage.env"
-    env_file.write_text(_dotenv_lines(locations, spelling), encoding="utf-8")
+    env_file.write_text(_dotenv_lines(locations, spelling), encoding="utf-8", newline="\n")
 
     project, up_args, _ = _render_deploy(tmp_path, worktree, shell_env=shell_env)
 
@@ -434,7 +435,7 @@ def test_deploy_down_uses_selected_paths_without_preparing_missing_mounts(tmp_pa
         "DEER_FLOW_CONFIG_PATH": Path("unmounted/config.yaml"),
         "DEER_FLOW_EXTENSIONS_CONFIG_PATH": Path("unmounted/extensions_config.json"),
     }
-    profile.write_text(_dotenv_lines(relative_paths, "plain"), encoding="utf-8")
+    profile.write_text(_dotenv_lines(relative_paths, "plain"), encoding="utf-8", newline="\n")
 
     project, args, _ = _render_deploy(
         tmp_path,
@@ -445,7 +446,11 @@ def test_deploy_down_uses_selected_paths_without_preparing_missing_mounts(tmp_pa
     )
 
     assert args[-1] == "down"
-    assert _same_path(args[args.index("--env-file") + 1], profile)
+    # Git Bash records an MSYS path in the wrapper before it invokes native Compose.
+    env_file = args[args.index("--env-file") + 1]
+    env = {key: value for key, value in os.environ.items() if key not in {"BASH_ENV", "ENV"}}
+    probe = subprocess.run([BASH, "-c", 'test "$1" -ef "$2"', "--", env_file, profile.as_posix()], cwd=worktree, env=env, check=False, timeout=10)
+    assert probe.returncode == 0, (env_file, profile)
     for key, mounted in _mounted_locations(project).items():
         assert _same_path(mounted, worktree / relative_paths[key])
     assert not (worktree / "runtime-state").exists()

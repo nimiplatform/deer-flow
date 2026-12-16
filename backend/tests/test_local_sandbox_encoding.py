@@ -11,6 +11,7 @@ from support.shell import require_posix_sh
 
 import deerflow.sandbox.local.local_sandbox as local_sandbox
 from deerflow.sandbox.local.local_sandbox import LocalSandbox, PathMapping, _BoundedPipeCapture
+from deerflow.utils.host_paths import extended_length_path
 
 
 def _open(base, file, mode="r", *args, **kwargs):
@@ -403,7 +404,7 @@ def test_read_file_uses_utf8_on_windows_locale(tmp_path, monkeypatch, bounds):
     monkeypatch.setattr(local_sandbox, "open", open_with_locale_default, raising=False)
 
     assert LocalSandbox("t").read_file(str(path), **bounds) == text
-    assert opened == [str(path)]
+    assert opened == [str(extended_length_path(path))]
 
 
 def test_write_file_uses_utf8_on_windows_locale(tmp_path, monkeypatch):

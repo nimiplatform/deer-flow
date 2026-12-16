@@ -96,10 +96,10 @@ def _mutate_in_two_processes(tmp_path, first_action, peer_action, gate_phase, pr
     custom_root = tmp_path / "users" / "default" / "skills" / "custom"
     skill_file = custom_root / "demo-skill" / "SKILL.md"
     skill_file.parent.mkdir(parents=True)
-    skill_file.write_text(_content("Initial"), encoding="utf-8")
+    skill_file.write_text(_content("Initial"), encoding="utf-8", newline="")
     history_file = custom_root / ".history" / "demo-skill.jsonl"
     history_file.parent.mkdir()
-    history_file.write_text("".join(json.dumps(entry) + "\n" for entry in prior), encoding="utf-8")
+    history_file.write_text("".join(json.dumps(entry) + "\n" for entry in prior), encoding="utf-8", newline="")
 
     context = multiprocessing.get_context("spawn")
     parked, release = context.Event(), context.Event()

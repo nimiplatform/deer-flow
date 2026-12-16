@@ -131,7 +131,8 @@ async def test_batch_stat_failure_preserves_original_file(tmp_path, monkeypatch,
     with monkeypatch.context() as patch:
         patch.setattr(os, "stat", unavailable_stat)
         # Match Python 3.14, where Path.exists() returns False for any OS error.
-        patch.setattr(Path, "exists", os.path.exists)
+        # Windows exposes os.path.exists as a builtin, not a method descriptor.
+        patch.setattr(Path, "exists", lambda self: os.path.exists(self))
         patch.setattr(store, "_append_records", fail_after_append)
         with pytest.raises(RunEventStoreNotCommittedError, match="cannot stat" if existing_file else "append failed"):
             await store.put_batch([_event()])

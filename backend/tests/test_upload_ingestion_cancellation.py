@@ -16,6 +16,7 @@ from app.gateway import upload_ingestion
 from app.gateway.routers import uploads
 from deerflow.uploads import companions
 from deerflow.utils.file_io import run_file_io
+from deerflow.utils.host_paths import extended_length_path
 
 
 class _Upload:
@@ -402,7 +403,7 @@ def test_rejected_request_preserves_outcome_when_cleanup_fails(local_uploads, mo
     def unlink(path, *args, **kwargs):
         if failure == "staging_unlink" and captured and Path(path) == captured[0].temp_path:
             fail_cleanup("synthetic staging unlink failure")
-        if failure == "published_unlink" and Path(path) == directory / "second.pdf":
+        if failure == "published_unlink" and Path(path) == extended_length_path(directory / "second.pdf"):
             fail_cleanup("synthetic published unlink failure")
         return native_unlink(path, *args, **kwargs)
 

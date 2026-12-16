@@ -449,19 +449,24 @@ def test_reject_policy_counts_an_idle_sandbox_until_its_deletion_finishes(monkey
             remote.destroy_calls += 1
 
         remote.destroy = slow_destroy
-        reaper = threading.Thread(target=provider._reap_expired_warm, args=(1e-9,))
-        reaper.start()
-        assert deleting.wait(timeout=5)
-        with pytest.raises(SandboxCapacityExceededError) as caught:
-            provider.acquire("thread-2")
-        assert caught.value.details["transitioning"] == 1
-        assert len(sdk.create_calls) == 1
-        finish.set()
-        reaper.join(timeout=5)
+        # Release and reaping can fall on the same tick. Advance only the reaper's clock.
+        reap_at = time.monotonic() + 10
+        monkeypatch.setattr("deerflow.community.warm_pool_lifecycle.time", types.SimpleNamespace(monotonic=lambda: reap_at))
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            reaper = pool.submit(provider._reap_expired_warm, idle_timeout=5)
+            try:
+                assert deleting.wait(timeout=5)
+                with pytest.raises(SandboxCapacityExceededError) as caught:
+                    provider.acquire("thread-2")
+                assert caught.value.details["transitioning"] == 1
+                assert len(sdk.create_calls) == 1
+            finally:
+                finish.set()
+                reaper.result(timeout=5)
+        assert remote.destroy_calls == 1
         assert provider.acquire("thread-2")
         assert len(sdk.create_calls) == 2
     finally:
-        finish.set()
         provider.shutdown()
 
 

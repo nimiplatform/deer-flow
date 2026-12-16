@@ -42,6 +42,7 @@ from deerflow.uploads.manager import (
 )
 from deerflow.utils.file_conversion import CONVERTIBLE_EXTENSIONS, convert_file_to_markdown
 from deerflow.utils.file_io import run_file_io
+from deerflow.utils.host_paths import extended_length_path
 from deerflow.utils.thread_id import ThreadId
 
 logger = logging.getLogger(__name__)
@@ -189,7 +190,7 @@ def _get_upload_limits(app_config: AppConfig) -> UploadLimits:
 def _cleanup_uploaded_paths(paths: list[os.PathLike[str] | str]) -> None:
     for path in reversed(paths):
         try:
-            os.unlink(path)
+            os.unlink(extended_length_path(Path(path)))
         except FileNotFoundError:
             pass
         except Exception:
@@ -210,13 +211,14 @@ def _pure_destination(uploads_dir: os.PathLike[str] | str, display_filename: str
     """
     base = Path(uploads_dir)
     file_path = base / normalize_filename(display_filename)
+    io_path = extended_length_path(file_path)
     try:
-        st = os.lstat(file_path)
+        st = os.lstat(io_path)
     except FileNotFoundError:
         st = None
     if st is not None and not stat.S_ISREG(st.st_mode):
         raise UnsafeUploadPathError(f"Upload destination is not a regular file: {display_filename}")
-    validate_path_traversal(file_path, base)
+    validate_path_traversal(io_path, extended_length_path(base))
     return file_path
 
 
@@ -272,11 +274,13 @@ def _link_staged_no_overwrite(
     the failure arms below, which leave it for that caller's own cleanup.
     """
     file_path = _pure_destination(uploads_dir, display_filename)
+    # Preserve ordinary host paths for the publication and rollback records.
+    io_path = extended_length_path(file_path)
     try:
-        os.link(staged_path, file_path)
+        os.link(staged_path, io_path)
     except FileExistsError:
         try:
-            if not stat.S_ISREG(os.lstat(file_path).st_mode):
+            if not stat.S_ISREG(os.lstat(io_path).st_mode):
                 raise UnsafeUploadPathError(f"Upload destination is not a regular file: {display_filename}") from None
         except FileNotFoundError:
             pass  # The winner vanished between link and lstat — plain retry.
@@ -353,7 +357,7 @@ def _make_uploaded_paths_sandbox_readable(paths: list[os.PathLike[str] | str]) -
 
 def _sync_upload_to_sandbox(sandbox, file_path: os.PathLike[str] | str, virtual_path: str) -> None:
     _make_file_sandbox_writable(file_path)
-    sandbox.update_file(virtual_path, Path(file_path).read_bytes())
+    sandbox.update_file(virtual_path, extended_length_path(Path(file_path)).read_bytes())
 
 
 def _upload_copy_lock(uploads_dir: Path):
@@ -378,15 +382,21 @@ def _stored_upload_name(uploads_dir: Path, filename: str) -> str:
     another spelling; the remote copy is stored under the published name.
     """
     try:
-        target = (uploads_dir / filename).lstat()
-        with os.scandir(uploads_dir) as entries:
-            matches = [entry.name for entry in entries if os.path.samestat(entry.stat(follow_symlinks=False), target)]
+        base = extended_length_path(uploads_dir)
+        target = (base / filename).lstat()
+        with os.scandir(base) as entries:
+            # Windows DirEntry.stat() omits the file identity used by samestat.
+            matches = [entry.name for entry in entries if os.path.samestat(os.lstat(entry.path), target)]
     except OSError:
         return filename
     return matches[0] if len(matches) == 1 and filename not in matches else filename
 
 
 def _delete_uploaded_file_for_thread(thread_id: str, filename: str, user_id: str) -> dict:
+    # Check the original name before matching an alias by file identity.
+    # A link outside the uploads folder can refer to the same file.
+    if not filename or filename == ".." or Path(filename).name != filename or (os.name == "nt" and ":" in filename):
+        raise PathTraversalError("Expected a single upload filename")
     uploads_dir = get_uploads_dir(thread_id, user_id=user_id)
     if not uploads_dir.is_dir():
         return delete_file_safe(uploads_dir, filename)

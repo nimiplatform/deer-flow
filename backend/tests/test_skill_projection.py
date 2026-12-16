@@ -35,7 +35,7 @@ def _skill_content(name: str, marker: str = "v1") -> str:
 def _write_skill(root: Path, name: str, marker: str = "v1") -> Path:
     target = root / name / "SKILL.md"
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(_skill_content(name, marker), encoding="utf-8")
+    target.write_text(_skill_content(name, marker), encoding="utf-8", newline="")
     return target
 
 

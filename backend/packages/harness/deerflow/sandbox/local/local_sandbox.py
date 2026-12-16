@@ -27,6 +27,7 @@ from deerflow.sandbox.path_patterns import PATH_START_BOUNDARY, replace_output_p
 from deerflow.sandbox.sandbox import CommandOutput, Sandbox, _validate_extra_env
 from deerflow.sandbox.search import GrepMatch, find_glob_matches, find_grep_matches, is_user_data_path, path_matches
 from deerflow.utils.atomic_write import publish_bytes_atomically
+from deerflow.utils.host_paths import extended_length_path
 
 logger = logging.getLogger(__name__)
 
@@ -73,6 +74,11 @@ def _existing_regular_file_head(path: str) -> bytes:
     finally:
         with suppress(OSError):
             os.close(fd)
+
+
+def _io_path(resolved_path: str) -> str:
+    """Use Windows long paths only for file I/O, after the mount check."""
+    return str(extended_length_path(Path(resolved_path))) if os.name == "nt" else resolved_path
 
 
 def _open_regular_file(path: str, flags: int) -> int:
@@ -594,13 +600,15 @@ class LocalSandbox(Sandbox):
         mapping (i.e. the one whose local_path is the longest prefix of the
         resolved path), similar to how ``_resolve_path`` handles container paths.
         """
-        resolved = os.path.realpath(resolved_path)
+        # A Windows skill projection can use extended spelling while its
+        # enclosing writable mount uses the ordinary drive or UNC spelling.
+        resolved = os.path.normcase(_io_path(os.path.realpath(resolved_path)))
 
         best_mapping: PathMapping | None = None
         best_prefix_len = -1
 
         for mapping in self.path_mappings:
-            local_resolved = self._resolved_local_paths[mapping]
+            local_resolved = os.path.normcase(_io_path(self._resolved_local_paths[mapping]))
             if resolved == local_resolved or resolved.startswith(local_resolved + os.sep):
                 prefix_len = len(local_resolved)
                 if prefix_len > best_prefix_len:
@@ -1362,8 +1370,9 @@ class LocalSandbox(Sandbox):
         try:
             # Reject oversized files before reading and cap reads in case the
             # file grows. The read-before-write gate relies on EFBIG here.
-            check_size(os.path.getsize(resolved_path))
-            with open(resolved_path, "rb", opener=_open_regular_file) as f:
+            io_path = _io_path(resolved_path)
+            check_size(os.path.getsize(io_path))
+            with open(io_path, "rb", opener=_open_regular_file) as f:
                 if should_slice:
                     start = max(start_line or 1, 1)
                     selected: list[str] = []
@@ -1409,7 +1418,7 @@ class LocalSandbox(Sandbox):
             logger.error("Refused download outside allowed directory: path=%s, allowed_prefix=%s", path, VIRTUAL_PATH_PREFIX)
             raise PermissionError(errno.EACCES, f"Access denied: path must be under '{VIRTUAL_PATH_PREFIX}'", path)
 
-        resolved_path = self._resolve_path(path)
+        resolved_path = _io_path(self._resolve_path(path))
         try:
             file_size = os.path.getsize(resolved_path)
             if file_size > max_download_size:
@@ -1429,17 +1438,18 @@ class LocalSandbox(Sandbox):
         if self._is_resolved_path_read_only(resolved):
             raise OSError(errno.EROFS, "Read-only file system", path)
         try:
-            dir_path = os.path.dirname(resolved_path)
+            io_path = _io_path(resolved_path)
+            dir_path = os.path.dirname(io_path)
             if dir_path:
                 os.makedirs(dir_path, exist_ok=True)
             # Resolve container paths in content to local paths, but only for
             # executable content: a script needs host-resolvable paths when
             # bash runs it, while a document's bytes must survive the write.
-            translate_paths = _content_path_translation_applies(path, content, append=append, resolved_path=resolved_path)
+            translate_paths = _content_path_translation_applies(path, content, append=append, resolved_path=io_path)
             resolved_content = self._resolve_paths_in_content(content) if translate_paths else content
             if append or sys.platform not in {"darwin", "linux"}:
                 # Other hosts retain their existing write/ACL semantics.
-                with open(resolved_path, "a" if append else "w", encoding="utf-8", newline="") as f:
+                with open(io_path, "a" if append else "w", encoding="utf-8", newline="") as f:
                     f.write(resolved_content)
             else:
                 _publish_file_revision(resolved_path, resolved_content)
@@ -1604,9 +1614,9 @@ class LocalSandbox(Sandbox):
 
     def update_file(self, path: str, content: bytes) -> None:
         resolved = self._resolve_path_with_mapping(path)
-        resolved_path = resolved.path
         if self._is_resolved_path_read_only(resolved):
             raise OSError(errno.EROFS, "Read-only file system", path)
+        resolved_path = _io_path(resolved.path)
         try:
             dir_path = os.path.dirname(resolved_path)
             if dir_path:

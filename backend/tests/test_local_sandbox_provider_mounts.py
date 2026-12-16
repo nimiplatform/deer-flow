@@ -11,6 +11,7 @@ import pytest
 from deerflow.sandbox.local import local_sandbox
 from deerflow.sandbox.local.local_sandbox import LocalSandbox, PathMapping
 from deerflow.sandbox.local.local_sandbox_provider import LocalSandboxProvider
+from deerflow.utils.host_paths import extended_length_path
 
 
 def _symlink_to(target, link, *, target_is_directory=False):
@@ -105,6 +106,26 @@ class TestLocalSandboxPathResolution:
 
 
 class TestReadOnlyPath:
+    @pytest.mark.parametrize("method", ["write_file", "update_file"])
+    def test_read_only_projection_remains_protected_under_a_writable_parent(self, tmp_path, method):
+        protected = tmp_path / "projection"
+        protected.mkdir()
+        skill = protected / "SKILL.md"
+        skill.write_bytes(b"original")
+        sandbox = LocalSandbox(
+            "test",
+            [
+                PathMapping("/mnt/data", str(tmp_path)),
+                PathMapping("/mnt/skills", str(extended_length_path(protected)), read_only=True),
+            ],
+        )
+        with pytest.raises(OSError) as refused:
+            getattr(sandbox, method)("/mnt/data/projection/SKILL.md", "changed" if method == "write_file" else b"changed")
+        assert refused.value.errno == errno.EROFS
+        assert skill.read_bytes() == b"original"
+        sandbox.write_file("/mnt/data/note.txt", "allowed")
+        assert (tmp_path / "note.txt").read_bytes() == b"allowed"
+
     def test_is_read_only_true(self):
         sandbox = LocalSandbox(
             "test",
@@ -1004,8 +1025,8 @@ class TestLocalSandboxProviderMounts:
 
         def guarded_open(file, *args, **kwargs):
             handle = real_open(file, *args, **kwargs)
-            if Path(file) == big_file:
-                guarded_paths.append(Path(file))
+            if Path(file).samefile(big_file):
+                guarded_paths.append(big_file)
                 return GuardedFile(handle)
             return handle
 

@@ -79,8 +79,9 @@ curl() {
         *) return 1 ;;
     esac
 }
-export -f curl has_session_cookie
-"$1" frontend_check.sh
+# Keep the fake curl and URL paths in one shell. A second Git Bash launcher
+# can convert path-like environment values such as DOC_PATH to Windows paths.
+source ./frontend_check.sh
 """
 
 
@@ -104,7 +105,7 @@ def test_smoke_check_only_signs_in_to_existing_accounts(tmp_path, auth_status, l
     env.update(BASE_URL="http://fixture.invalid", DOC_PATH="/en/docs", TMPDIR=f"./{scratch.name}", FAKE_AUTH_STATUS=auth_status, FAKE_LOGIN_STATUS=login_status)
     if credentials:
         env.update(SMOKE_TEST_EMAIL="tester@example.invalid", SMOKE_TEST_PASSWORD="fixture only: q+%")
-    result = subprocess.run([bash, "-c", _PRELUDE, "smoke-check-test", bash], cwd=tmp_path, env=env, capture_output=True, encoding="utf-8", check=False, timeout=20)
+    result = subprocess.run([bash, "-c", _PRELUDE, "smoke-check-test"], cwd=tmp_path, env=env, capture_output=True, encoding="utf-8", check=False, timeout=20)
     calls = (tmp_path / "requests.log").read_text(encoding="utf-8").splitlines()
     assert [path for path in calls if path.startswith("/api/v1/auth/")] == attempts
     assert result.returncode == exit_code, result.stdout + result.stderr

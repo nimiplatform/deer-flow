@@ -2162,7 +2162,7 @@ def test_custom_skill_rollback_history_survives_concurrent_put(monkeypatch, tmp_
     original_content = _skill_content("demo-skill")
     current_content = _skill_content("demo-skill", "Current skill")
     concurrent_content = _skill_content("demo-skill", "Concurrent edit")
-    (custom_dir / "SKILL.md").write_text(current_content, encoding="utf-8")
+    (custom_dir / "SKILL.md").write_text(current_content, encoding="utf-8", newline="")
 
     config = SimpleNamespace(
         skills=SimpleNamespace(get_skills_path=lambda: skills_root, container_path="/mnt/skills", use="deerflow.skills.storage.local_skill_storage:LocalSkillStorage"),
@@ -2186,6 +2186,7 @@ def test_custom_skill_rollback_history_survives_concurrent_put(monkeypatch, tmp_
     history_file.write_text(
         '{"action":"human_edit","prev_content":' + json.dumps(original_content) + ',"new_content":' + json.dumps(current_content) + "}\n",
         encoding="utf-8",
+        newline="",
     )
 
     first_write_entered, second_put_done = _gate_first_write(monkeypatch)
@@ -2193,7 +2194,7 @@ def test_custom_skill_rollback_history_survives_concurrent_put(monkeypatch, tmp_
     app = _make_test_app(config)
     server, server_thread, base_url = _run_live_server(app)
     try:
-        with httpx.Client(base_url=base_url, timeout=30) as client_a, httpx.Client(base_url=base_url, timeout=30) as client_b:
+        with httpx.Client(base_url=base_url, timeout=30, trust_env=False) as client_a, httpx.Client(base_url=base_url, timeout=30, trust_env=False) as client_b:
             a_result: dict = {}
 
             def _request_a():
@@ -2201,7 +2202,7 @@ def test_custom_skill_rollback_history_survives_concurrent_put(monkeypatch, tmp_
 
             thread_a = threading.Thread(target=_request_a)
             thread_a.start()
-            assert first_write_entered.wait(timeout=10), "rollback never reached its write"
+            assert first_write_entered.wait(timeout=10), f"rollback never reached its write: {a_result.get('response')!r}"
             b_response = client_b.put("/api/skills/custom/demo-skill", json={"content": concurrent_content})
             second_put_done.set()
             thread_a.join(timeout=30)

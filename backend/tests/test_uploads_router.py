@@ -28,6 +28,7 @@ from deerflow.sandbox.lease import get_sandbox_lease_manager
 from deerflow.sandbox.sandbox import CommandOutput
 from deerflow.uploads.companions import resolve_companion
 from deerflow.uploads.manager import cleanup_stale_upload_staging_files
+from deerflow.utils.host_paths import extended_length_path
 
 
 class ChunkedUpload:
@@ -131,7 +132,7 @@ async def test_queued_upload_companion_stays_valid_after_staging_removal(tmp_pat
         assert source.suffix == ".pdf"
         assert source.read_bytes() == b"%PDF queued upload"
         assert not destination.exists()
-        output_path.write_text("# Converted\n", encoding="utf-8")
+        output_path.write_text("# Converted\n", encoding="utf-8", newline="\n")
         return output_path
 
     monkeypatch.setattr(uploads, "convert_file_to_markdown", convert)
@@ -418,8 +419,15 @@ def test_upload_files_deduplicates_max_length_filenames_without_failing_the_batc
     assert deduped_name.endswith("_1.txt")
     assert len(deduped_name.encode("utf-8")) <= 255
     assert (thread_uploads_dir / "innocent.txt").read_bytes() == b"kept"
-    assert (thread_uploads_dir / max_length_name).read_bytes() == b"first"
-    assert (thread_uploads_dir / deduped_name).read_bytes() == b"second"
+    io_root = extended_length_path(thread_uploads_dir)
+    assert (io_root / max_length_name).read_bytes() == b"first"
+    assert (io_root / deduped_name).read_bytes() == b"second"
+    assert result.files[1].path == str(thread_uploads_dir / max_length_name)
+    with patch.object(uploads, "get_uploads_dir", return_value=thread_uploads_dir), patch.object(uploads, "get_sandbox_provider", return_value=provider):
+        removed = asyncio.run(call_unwrapped(uploads.delete_uploaded_file, "thread-local", max_length_name, request=MagicMock()))
+    assert removed["success"] is True
+    assert not (io_root / max_length_name).exists()
+    assert (io_root / deduped_name).read_bytes() == b"second"
 
 
 def test_upload_files_skips_acquire_when_thread_data_is_mounted(tmp_path):
@@ -1779,7 +1787,7 @@ def test_upload_files_keeps_os_error_text_out_of_500(tmp_path, caplog):
 
     assert exc_info.value.status_code == 500
     assert exc_info.value.detail == "Failed to upload report.txt."
-    assert str(staged_path) in caplog.text
+    assert repr(str(staged_path)) in caplog.text
 
 
 def test_upload_files_closes_conversion_descriptor_when_ingestion_is_cancelled(tmp_path):
@@ -2129,6 +2137,24 @@ def test_delete_uploaded_file_succeeds_when_the_sandbox_copy_cannot_be_dropped(t
     assert "Failed to delete the sandbox copy" in caplog.text
 
 
+def test_delete_rejects_an_outside_name_before_matching_the_stored_identity(tmp_path):
+    directory = tmp_path / "uploads"
+    directory.mkdir()
+    outside = tmp_path / "other.txt"
+    outside.write_bytes(b"preserved")
+    stored = directory / "Report.txt"
+    os.link(outside, stored)
+    provider = MagicMock(uses_thread_data_mounts=False)
+    with patch.object(uploads, "get_uploads_dir", return_value=directory), patch.object(uploads, "get_sandbox_provider", return_value=provider):
+        with pytest.raises(HTTPException) as exc_info:
+            asyncio.run(call_unwrapped(uploads.delete_uploaded_file, "thread-local", str(outside), request=MagicMock()))
+
+    assert exc_info.value.status_code == 400
+    assert stored.samefile(outside)
+    assert stored.read_bytes() == b"preserved"
+    provider.delete_thread_upload.assert_not_called()
+
+
 def test_delete_uploaded_file_rejects_symlink_to_sibling_upload(tmp_path):
     thread_uploads_dir = tmp_path / "uploads"
     thread_uploads_dir.mkdir(parents=True)
@@ -2163,7 +2189,7 @@ def test_delete_uploaded_file_keeps_os_error_text_out_of_500(tmp_path, caplog):
 
     assert exc_info.value.status_code == 500
     assert exc_info.value.detail == "Failed to delete report.pdf."
-    assert str(file_path) in caplog.text
+    assert repr(str(file_path)) in caplog.text
 
 
 def test_auto_convert_documents_enabled_defaults_to_false_on_config_errors():
