@@ -27,6 +27,256 @@ test('transcription uses its own slot and leaves the provider output format unse
     '.', new AbortController().signal), error => error === submitted);
 });
 
+test('image generation omits optional fields on default call and negotiates options against Local SD and Cloud profiles', async () => {
+  const { generateMedia } = await import('../.nimi/local/test-electron/media.js');
+  const stop = new Error('stop after submission');
+  const submitFor = async (media, snapshot) => {
+    let capturedSpec;
+    let capturedSlotId;
+    let queriedSlotId;
+    const services = {
+      ...(snapshot !== undefined
+        ? {
+            aiConfig: {
+              async get(query) {
+                queriedSlotId = query?.slotId;
+                return snapshot;
+              },
+            },
+          }
+        : {}),
+      ai: {
+        artifacts: { uploadStream: async () => { throw new Error('unexpected upload'); } },
+        scenarioJobs: {
+          async submit(spec, options) {
+            capturedSpec = spec;
+            capturedSlotId = options?.selection?.slotId;
+            throw stop;
+          },
+        },
+      },
+    };
+    await assert.rejects(
+      generateMedia(services, { kind: 'image', ...media }, '.', new AbortController().signal),
+      error => error === stop,
+    );
+    assert.equal(capturedSlotId, 'image');
+    return { spec: capturedSpec, queriedSlotId };
+  };
+
+  // Default call omits aspect, size, quality, style, negativePrompt, and outputFormat
+  const defaultCall = await submitFor({ prompt: 'A quiet forest' });
+  assert.deepEqual(defaultCall.spec, {
+    type: 'image-generate',
+    prompt: 'A quiet forest',
+    negativePrompt: '',
+    size: '',
+    aspectRatio: '',
+    quality: '',
+    style: '',
+  });
+
+  // Local SD profile (empty supportedAspectRatios & supportedSizes, png only, negativePrompt supported)
+  const localSdSnapshot = {
+    revision: '1',
+    effectiveSelections: [{
+      capabilityContract: 'image.generate',
+      state: 'ready',
+      resource: {
+        oneofKind: 'local',
+        local: {
+          loadoutRef: 'qwen-image-local',
+          capabilityProfile: {
+            wireDialect: '',
+            inputRoles: [],
+            silentIgnoreFields: [],
+            detail: {
+              oneofKind: 'image',
+              image: {
+                supportedBackgrounds: [],
+                supportedControlTypes: [],
+                supportedOutputFormats: ['png'],
+                supportedSizes: [],
+                supportedAspectRatios: [],
+                supportsNegativePrompt: true,
+                supportsSeed: true,
+                supportsStrength: false,
+                supportedScales: [],
+              },
+            },
+          },
+        },
+      },
+    }],
+  };
+  const localAspect = await submitFor({
+    prompt: 'Mountain sunrise',
+    aspectRatio: '16:9',
+    quality: 'high',
+    style: 'vivid',
+    outputFormat: 'webp',
+    negativePrompt: 'blurry, watermark',
+  }, localSdSnapshot);
+  assert.equal(localAspect.queriedSlotId, 'image');
+  assert.deepEqual(localAspect.spec, {
+    type: 'image-generate',
+    prompt: 'Mountain sunrise',
+    negativePrompt: 'blurry, watermark',
+    size: '1344x768',
+    aspectRatio: '',
+    quality: '',
+    style: '',
+  });
+
+  // Empty supportedSizes on Local SD does not invalidate an explicit WxH size; supported png format is forwarded
+  const localExplicitSize = await submitFor({
+    prompt: 'Ink sketch',
+    size: '768x768',
+    outputFormat: 'png',
+  }, localSdSnapshot);
+  assert.deepEqual(localExplicitSize.spec, {
+    type: 'image-generate',
+    prompt: 'Ink sketch',
+    negativePrompt: '',
+    size: '768x768',
+    aspectRatio: '',
+    quality: '',
+    style: '',
+    outputFormat: 'png',
+  });
+
+  // Local SD drops non-WxH size tokens (e.g. '2K') and converts aspectRatio to 64-aligned WxH
+  const localNonPixelSize = await submitFor({
+    prompt: 'Tall tower',
+    aspectRatio: '9:16',
+    size: '2K',
+  }, localSdSnapshot);
+  assert.equal(localNonPixelSize.spec.size, '768x1344');
+  assert.equal(localNonPixelSize.spec.aspectRatio, '');
+
+  // Cloud Connector profile (supportedAspectRatios & 1K..8K sizes, supportsNegativePrompt: false)
+  const cloudConnectorSnapshot = {
+    revision: '2',
+    effectiveSelections: [{
+      capabilityContract: 'image.generate',
+      state: 'ready',
+      resource: {
+        oneofKind: 'cloud',
+        cloud: {
+          connector: { connectorRef: 'conn-1', label: 'Cloud', provider: 'gemini', state: 'ready', reasons: [] },
+          target: {
+            connectorRef: 'conn-1',
+            label: 'Gemini Image',
+            capabilityContract: 'image.generate',
+            target: { provider: 'gemini', modelId: 'gemini-nano-banana-3', wireDialect: 'gemini.images', targetSource: 'catalog' },
+            supportedFeatures: [],
+            state: 'ready',
+            reasons: [],
+            capabilityProfile: {
+              wireDialect: 'gemini.images',
+              inputRoles: [],
+              silentIgnoreFields: [],
+              detail: {
+                oneofKind: 'image',
+                image: {
+                  supportedBackgrounds: [],
+                  supportedControlTypes: [],
+                  supportedOutputFormats: ['png', 'jpeg'],
+                  supportedSizes: ['1K', '2K', '4K', '8K'],
+                  supportedAspectRatios: ['1:1', '16:9', '9:16'],
+                  supportsNegativePrompt: false,
+                  supportsSeed: false,
+                  supportsStrength: false,
+                  supportedScales: [],
+                },
+              },
+            },
+          },
+        },
+      },
+    }],
+  };
+  const cloudCall = await submitFor({
+    prompt: 'Botanical poster',
+    aspectRatio: '16:9',
+    size: '2K',
+    outputFormat: 'jpeg',
+    negativePrompt: 'low quality',
+  }, cloudConnectorSnapshot);
+  assert.equal(cloudCall.queriedSlotId, 'image');
+  assert.deepEqual(cloudCall.spec, {
+    type: 'image-generate',
+    prompt: 'Botanical poster',
+    negativePrompt: '',
+    size: '2K',
+    aspectRatio: '16:9',
+    quality: '',
+    style: '',
+    outputFormat: 'jpeg',
+  });
+
+  // Pixel-size enumerated profile converts aspectRatio to closest supported WxH
+  const cloudPixelSnapshot = {
+    revision: '3',
+    effectiveSelections: [{
+      capabilityContract: 'image.generate',
+      state: 'ready',
+      capabilityProfile: {
+        wireDialect: 'openai.images',
+        inputRoles: [],
+        silentIgnoreFields: [],
+        detail: {
+          oneofKind: 'image',
+          image: {
+            supportedBackgrounds: [],
+            supportedControlTypes: [],
+            supportedOutputFormats: ['png', 'webp'],
+            supportedSizes: ['1024x1024', '1536x1024', '1024x1536'],
+            supportedAspectRatios: [],
+            supportsNegativePrompt: false,
+            supportsSeed: false,
+            supportsStrength: false,
+            supportedScales: [],
+          },
+        },
+      },
+      resource: {
+        oneofKind: 'cloud',
+        cloud: {
+          connector: { connectorRef: 'conn-2', label: 'Cloud', provider: 'openai', state: 'ready', reasons: [] },
+          target: {
+            connectorRef: 'conn-2',
+            label: 'Pixel Image',
+            capabilityContract: 'image.generate',
+            target: { provider: 'openai', modelId: 'gpt-image-1', wireDialect: 'openai.images', targetSource: 'catalog' },
+            supportedFeatures: [],
+            state: 'ready',
+            reasons: [],
+          },
+        },
+      },
+    }],
+  };
+  const cloudPixelCall = await submitFor({
+    prompt: 'Editorial banner',
+    aspectRatio: '16:9',
+    quality: 'high',
+    style: 'vivid',
+    outputFormat: 'webp',
+    negativePrompt: 'text',
+  }, cloudPixelSnapshot);
+  assert.deepEqual(cloudPixelCall.spec, {
+    type: 'image-generate',
+    prompt: 'Editorial banner',
+    negativePrompt: '',
+    size: '1536x1024',
+    aspectRatio: '',
+    quality: 'high',
+    style: 'vivid',
+    outputFormat: 'webp',
+  });
+});
+
 test('opening after a workspace exits uses the replacement service and window', async (t) => {
   const lifetimes = [];
   const urls = [];
