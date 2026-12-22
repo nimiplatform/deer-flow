@@ -11,7 +11,7 @@ Use DeerFlow to research a question, organize sources in projects, and produce f
 
 ## Continue in the browser
 
-Keep DeerFlow open on your primary PC and sign in to the web companion with the linked Nimi account. In Home, allow the project, conversation and message actions you want to use. Select a project or create one, then send a question. You can ask DeerFlow to write a report and read it back in the same conversation. Open the desktop workspace to preview or download the original file.
+Open the web companion to read a public research sample right away. To open your personal projects, keep DeerFlow running on your primary PC and connect with the linked Nimi account. In Home, allow the project, conversation and message actions you want to use. Select a project or create one, then send a question. You can ask DeerFlow to write a report and read it back in the same conversation. Open the desktop workspace to preview or download the original file.
 
 Use the Nimi button at the side of the browser window to change models. A connection interruption keeps your unsent message on screen. Use the connection control to reconnect or sign out. Your saved projects and conversations remain on the primary PC.
 

@@ -135,7 +135,7 @@ try {
   const resources = path.join(stagingRoot, 'deerflow');
   const python = path.join(appRoot, '.nimi/local/package-venv/Scripts/python.exe');
   await new Promise((resolve, reject) => {
-    const child = spawn(python, [path.join(appRoot, 'scripts/stage-nimi-python.py'), resources], { stdio: 'inherit', windowsHide: true });
+    const child = spawn(python, ['-I', '-B', '-X', 'utf8', path.join(appRoot, 'scripts/stage-nimi-python.py'), resources], { stdio: 'inherit', windowsHide: true });
     child.once('error', reject);
     child.once('exit', code => code === 0 ? resolve() : reject(new Error('DeerFlow Python staging failed: ' + code)));
   });
@@ -285,6 +285,12 @@ async function assertCleanAppBundle(resourcesRoot) {
       if (pattern.test(entryPath)) {
         throw new Error(`Unexpected contaminated payload entry in Electron bundle: ${entryPath}`);
       }
+    }
+  }
+  const deerflowResourcePaths = await listTreePaths(path.join(resourcesRoot, 'deerflow'));
+  for (const entryPath of deerflowResourcePaths) {
+    if (/(?:^|\/)__pycache__(?:\/|$)/i.test(entryPath) || /\.pyc$/i.test(entryPath)) {
+      throw new Error(`Unexpected Python bytecode in packaged DeerFlow resources: ${entryPath}`);
     }
   }
 }

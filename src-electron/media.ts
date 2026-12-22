@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { writeFile } from 'node:fs/promises';
+import { rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { NimiAIConfigSnapshot, NimiImageCapabilityProfile } from '@nimiplatform/sdk/ai';
 import {
@@ -371,15 +371,23 @@ export async function generateMedia(
   const result = await observe(observation);
   if (!result.ok) throw result.error;
   if (!result.output.artifacts?.length) throw new Error('Nimi completed without a media artifact');
-  const files = [];
-  for (const artifact of result.output.artifacts) {
-    signal.throwIfAborted();
-    if (!artifact.artifactId) throw new Error('Nimi returned an artifact without a readable ID');
-    const output = await services.ai.artifacts.read(artifact.artifactId);
-    const filename = randomUUID();
-    await writeFile(path.join(directory, filename), output.bytes, { flag: 'wx', mode: 0o600 });
-    signal.throwIfAborted();
-    files.push({ filename, mime: output.mimeType });
+  const files: Array<{ filename: string; mime: string }> = [];
+  try {
+    for (const artifact of result.output.artifacts) {
+      signal.throwIfAborted();
+      if (!artifact.artifactId) throw new Error('Nimi returned an artifact without a readable ID');
+      const output = await services.ai.artifacts.read(artifact.artifactId);
+      signal.throwIfAborted();
+      const filename = randomUUID();
+      await writeFile(path.join(directory, filename), output.bytes, { flag: 'wx', mode: 0o600 });
+      files.push({ filename, mime: output.mimeType });
+      signal.throwIfAborted();
+    }
+    return { files };
+  } catch (error) {
+    await Promise.all(
+      files.map((file) => rm(path.join(directory, file.filename), { force: true }).catch(() => undefined)),
+    );
+    throw error;
   }
-  return { files };
 }

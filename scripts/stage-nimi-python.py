@@ -6,7 +6,11 @@ import sysconfig
 import zipfile
 from pathlib import Path
 
-from stage_nimi_skills import stage_skills
+_scripts_dir = str(Path(__file__).resolve().parent)
+if _scripts_dir not in sys.path:
+    sys.path.insert(0, _scripts_dir)
+
+from stage_nimi_skills import stage_skills  # noqa: E402
 
 root = Path(__file__).resolve().parent.parent
 target = Path(sys.argv[1]).resolve()
@@ -57,11 +61,12 @@ with zipfile.ZipFile(archive, "x", compression=zipfile.ZIP_DEFLATED) as file:
             raise SystemExit(f"Review the new Lark runtime resource before packaging: {child.name}")
         file.write(child, child.relative_to(packages))
 (deps / "deerflow-lark-api.pth").write_text(archive.name + "\n", encoding="utf-8")
+(deps / "deerflow-backend.pth").write_text("../../../backend\n", encoding="utf-8")
 for folder in ("harness/deerflow", "extension-api/deerflow_extension_api"):
     package = root / "backend/packages" / folder
     shutil.copytree(package, deps / package.name, dirs_exist_ok=True, ignore=ignore)
 shutil.copytree(root / "backend/app", target / "backend/app", ignore=ignore)
 stage_skills(root, target / "skills")
-shutil.copytree(root / "contracts", target / "contracts")
+shutil.copytree(root / "contracts", target / "contracts", ignore=ignore)
 for name in ("config.example.yaml", "LICENSE"):
     shutil.copy2(root / name, target / name)

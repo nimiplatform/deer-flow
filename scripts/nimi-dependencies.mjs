@@ -10,8 +10,15 @@ export function run(bin, args, cwd = root, env = process.env) {
   execFileSync(bin, args, { cwd, env, windowsHide: true, stdio: 'inherit' });
 }
 export function pnpm(args, cwd = root) {
-  if (!process.env.npm_execpath) throw new Error('Use the project pnpm command.');
-  run(process.execPath, [process.env.npm_execpath, ...args], cwd);
+  const execPath = process.env.npm_execpath;
+  if (!execPath) throw new Error('Use the project pnpm command.');
+  if (/\.(?:c|m)?js$/i.test(execPath)) {
+    run(process.execPath, [execPath, ...args], cwd);
+  } else if (/\.(?:cmd|bat)$/i.test(execPath)) {
+    run(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', execPath, ...args], cwd);
+  } else {
+    run(execPath, args, cwd);
+  }
 }
 export function prepareDependencies(mode) {
   if (process.platform !== 'win32' || process.arch !== 'x64')

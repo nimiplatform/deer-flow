@@ -24,12 +24,23 @@ type ModelTurn = (
   delta: (text: string) => void,
 ) => Promise<unknown>;
 
-function childEnvironment(): NodeJS.ProcessEnv {
+export function childEnvironment(sourceEnv: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {};
   for (const key of ['PATH', 'SYSTEMROOT', 'WINDIR', 'COMSPEC', 'PATHEXT', 'TEMP', 'TMP', 'LANG']) {
-    if (process.env[key]) env[key] = process.env[key];
+    if (sourceEnv[key]) env[key] = sourceEnv[key];
   }
   return env;
+}
+
+export function gatewaySpawnSpec(root: string, packaged: boolean): { python: string; args: string[] } {
+  const python = packaged
+    ? path.join(root, 'python', 'python.exe')
+    : path.join(root, 'backend', '.venv', 'Scripts', 'python.exe');
+  // Isolated portable Python invocation: ignore PYTHON* env vars, disable bytecode (.pyc), enforce UTF-8.
+  return {
+    python,
+    args: ['-I', '-B', '-X', 'utf8', '-u', path.join(root, 'backend', 'app', 'nimi_gateway.py')],
+  };
 }
 
 async function loopbackPort(): Promise<number> {
@@ -77,11 +88,9 @@ export async function startWorkspace(
   const address = shell.address();
   if (!address || typeof address === 'string') throw new Error('No address for the DeerFlow workspace');
   const origin = 'http://127.0.0.1:' + address.port;
-  const python = packaged
-    ? path.join(root, 'python/python.exe')
-    : path.join(root, 'backend/.venv/Scripts/python.exe');
+  const { python, args } = gatewaySpawnSpec(root, packaged);
   const env = childEnvironment();
-  const gateway = spawn(python, ['-m', 'app.nimi_gateway'], {
+  const gateway = spawn(python, args, {
     cwd: path.join(root, 'backend'),
     windowsHide: true,
     stdio: 'pipe',
@@ -91,6 +100,7 @@ export async function startWorkspace(
       PYTHONIOENCODING: 'utf-8',
       PYTHONUNBUFFERED: '1',
       PYTHONNOUSERSITE: '1',
+      PYTHONDONTWRITEBYTECODE: '1',
       PYTHON_DOTENV_DISABLED: '1',
       DEER_FLOW_PROJECT_ROOT: root,
       DEER_FLOW_HOME: data,
@@ -156,18 +166,21 @@ export async function startWorkspace(
         throw new Error('Invalid DeerFlow model turn');
       const controller = new AbortController();
       pending.set(packet.id, controller);
-      void turn(packet.userId, packet, transfers, controller.signal, (delta) =>
-        respond({ id: packet.id, delta }),
-      )
+      void turn(packet.userId, packet, transfers, controller.signal, (delta) => {
+        if (!controller.signal.aborted) respond({ id: packet.id, delta });
+      })
         .then(
           (result) => {
             if (!controller.signal.aborted) respond({ id: packet.id, result });
           },
-          (error) =>
-            respond({
-              id: packet.id,
-              error: error instanceof Error ? error.message : 'Nimi model request failed',
-            }),
+          (error) => {
+            if (!controller.signal.aborted) {
+              respond({
+                id: packet.id,
+                error: error instanceof Error ? error.message : 'Nimi model request failed',
+              });
+            }
+          },
         )
         .finally(() => pending.delete(packet.id));
     } catch (error) {

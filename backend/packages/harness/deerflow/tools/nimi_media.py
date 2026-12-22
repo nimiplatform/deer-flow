@@ -87,19 +87,17 @@ async def create_media(
     }
     result = await request_host("media", payload)
     files = []
-    for record in result["files"]:
-        key = str(UUID(record["filename"]))
-        source = Path(os.environ["DEER_FLOW_NIMI_TRANSFERS"]) / key
-        suffix = mimetypes.guess_extension(record["mime"])
-        if not suffix:
-            raise ValueError(f"Unsupported output MIME type: {record['mime']}")
-        virtual = f"/mnt/user-data/outputs/{kind}-{key}{suffix}"
-        try:
-            await asyncio.to_thread(
-                sandbox.update_file, sandbox_path(virtual), await asyncio.to_thread(source.read_bytes)
-            )
+    staged = [(record, Path(os.environ["DEER_FLOW_NIMI_TRANSFERS"]) / str(UUID(record["filename"]))) for record in result["files"]]
+    try:
+        for record, source in staged:
+            suffix = mimetypes.guess_extension(record["mime"])
+            if not suffix:
+                raise ValueError(f"Unsupported output MIME type: {record['mime']}")
+            virtual = f"/mnt/user-data/outputs/{kind}-{source.name}{suffix}"
+            await asyncio.to_thread(sandbox.update_file, sandbox_path(virtual), await asyncio.to_thread(source.read_bytes))
             files.append(virtual)
-        finally:
+    finally:
+        for _, source in staged:
             source.unlink(missing_ok=True)
     return "\n".join(files)
 
@@ -139,14 +137,13 @@ async def create_podcast(runtime: Runtime, title: str, lines: list[PodcastLine],
     sandbox, sandbox_path = await _workspace_files(runtime)
     recordings = []
     for line in lines:
-        result = await request_host(
-            "media", {"kind": "speech", "prompt": line.text, "voice": line.voice, "language": language}
-        )
-        for file in result["files"]:
-            source = Path(os.environ["DEER_FLOW_NIMI_TRANSFERS"]) / str(UUID(file["filename"]))
-            try:
-                recordings.append((file["mime"], await asyncio.to_thread(source.read_bytes)))
-            finally:
+        result = await request_host("media", {"kind": "speech", "prompt": line.text, "voice": line.voice, "language": language})
+        staged = [(file["mime"], Path(os.environ["DEER_FLOW_NIMI_TRANSFERS"]) / str(UUID(file["filename"]))) for file in result["files"]]
+        try:
+            for mime, source in staged:
+                recordings.append((mime, await asyncio.to_thread(source.read_bytes)))
+        finally:
+            for _, source in staged:
                 source.unlink(missing_ok=True)
     suffix, audio = await asyncio.to_thread(_mix_recordings, recordings)
     base = "/mnt/user-data/outputs/podcast-" + uuid4().hex

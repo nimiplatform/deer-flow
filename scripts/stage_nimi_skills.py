@@ -15,7 +15,9 @@ def stage_skills(root: Path, destination: Path) -> None:
             target.mkdir(parents=True, exist_ok=True)
             shutil.copy2(replacement, target / "SKILL.md")
             if skill.name == "ppt-generation":
-                shutil.copytree(skill / "scripts", target / "scripts", ignore=shutil.ignore_patterns("__pycache__"))
+                shutil.copytree(
+                    skill / "scripts", target / "scripts", ignore=shutil.ignore_patterns("__pycache__", "*.pyc")
+                )
         else:
             shutil.copytree(skill, target, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
 

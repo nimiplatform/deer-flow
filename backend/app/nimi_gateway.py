@@ -36,6 +36,9 @@ def main() -> None:
         }
         with config_path.open("x", encoding="utf-8") as file:
             yaml.safe_dump(config, file)
+    backend_root = str(Path(__file__).resolve().parent.parent)
+    if backend_root not in sys.path:
+        sys.path.insert(0, backend_root)
     from app.gateway.app import app
 
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:

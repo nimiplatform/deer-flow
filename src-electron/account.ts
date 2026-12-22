@@ -1,5 +1,5 @@
 import { safeStorage, type Session } from 'electron';
-import { asNimiError } from '@nimiplatform/sdk';
+import { isNimiStorageNotFoundError } from '@nimiplatform/sdk/app';
 import type { NimiElectronAppBusinessServices } from '@nimiplatform/kit/shell/electron/main';
 
 type Services = NimiElectronAppBusinessServices;
@@ -12,8 +12,7 @@ async function readLink(services: Services): Promise<Link | null> {
     .readJson(storageKey)
     .then((doc) => doc.value)
     .catch((error) => {
-      const reason = asNimiError(error).reasonCode;
-      if (reason === 'NOT_FOUND' || reason === 'not-found') return null;
+      if (isNimiStorageNotFoundError(error)) return null;
       throw error;
     });
   if (value === null) return null;

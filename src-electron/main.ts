@@ -52,7 +52,7 @@ if (process.platform === 'win32') {
   app.setAppUserModelId(IS_PRODUCTION_BUNDLE ? NATIVE_BUNDLE_IDENTIFIER : `ai.nimi.dev.apps.${APP_ID}`);
 }
 const chromeHost = createNimiElectronAppChromeHost({
-  metadata: { name: "DeerFlow", version: "2.3.0-dev" },
+  metadata: { name: "DeerFlow", version: "2.3.0" },
   titleBarStyle: 'native',
   allowedRendererUrls, app,
   appCommands: [{ id: 'app.nimi-account', menu: 'file', labels: { en: 'Nimi account', zh: 'Nimi 账号' } }],
