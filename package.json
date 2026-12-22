@@ -1,6 +1,6 @@
 {
   "name": "deer-flow-nimi",
-  "version": "2.3.0",
+  "version": "2.3.1",
   "private": true,
   "type": "module",
   "description": "Nimi desktop and web carriers for DeerFlow",
@@ -10,9 +10,9 @@
   },
   "packageManager": "pnpm@10.34.9",
   "dependencies": {
-    "@nimiplatform/app-shell": "^0.27.0",
+    "@nimiplatform/app-shell": "^0.28.0",
     "@nimiplatform/kit": "^0.27.0",
-    "@nimiplatform/sdk": "^0.27.0",
+    "@nimiplatform/sdk": "^0.27.1",
     "http-proxy": "1.18.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -20,7 +20,7 @@
   },
   "devDependencies": {
     "@electron/packager": "^20.3.0",
-    "@nimiplatform/app-tools": "^0.18.0",
+    "@nimiplatform/app-tools": "^0.18.1",
     "@nimiplatform/nimi-coding": "^0.7.1",
     "@tailwindcss/vite": "^4.3.5",
     "@types/http-proxy": "1.17.17",

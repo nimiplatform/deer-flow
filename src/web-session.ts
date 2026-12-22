@@ -5,15 +5,6 @@ import type {
   NimiShellEvents,
 } from '@nimiplatform/app-shell';
 
-export const REVOCATION_REASON_CODES = new Set([
-  'RUNTIME_CLIENT_SOURCE_PAUSED',
-  'RUNTIME_CLIENT_NOT_ADMITTED',
-  'SOURCE_NOT_ALLOWED',
-  'RUNTIME_CLIENT_CONTEXT_INVALID',
-  'PRIMARY_RUNTIME_BINDING_CHANGED',
-  'RUNTIME_CLIENT_SOURCE_CHANGED',
-]);
-
 export type ScopeChangeDetail = NimiShellEvents['nimi:scope-change']['detail'];
 
 export interface WebSessionState {
@@ -68,14 +59,6 @@ function resetViewState(
   });
 }
 
-export function resolveStableViewKey(
-  detailViewKey: string | null | undefined,
-  snapshot?: NimiAppSessionSnapshot | null,
-  scope?: NimiAppScope | null,
-): string | null {
-  return detailViewKey ?? snapshot?.webView?.viewKey ?? scope?.viewKey ?? null;
-}
-
 export function applyRevoked(prev: WebSessionState): WebSessionState {
   return resetViewState(prev, { revoked: true, reason: 'revoked' });
 }
@@ -85,7 +68,8 @@ export function applyScopeChange(
   detail: ScopeChangeDetail,
   snapshot?: NimiAppSessionSnapshot | null,
 ): WebSessionState {
-  const stableViewKey = resolveStableViewKey(detail.viewKey, snapshot, detail.scope);
+  if (snapshot?.revoked) return applyRevoked(prev);
+  const stableViewKey = detail.viewKey;
   switch (detail.reason) {
     case 'revoked':
       return resetViewState(prev, { revoked: true, reason: 'revoked' });
@@ -140,18 +124,11 @@ export function applyScopeChange(
 export function applySnapshot(
   prev: WebSessionState,
   snap: NimiAppSessionSnapshot | null | undefined,
-  liveScope?: NimiAppScope | null,
 ): WebSessionState {
   if (!snap) {
     return resetViewState(prev, { revoked: prev.revoked, reason: prev.reason });
   }
-  // Check revocation / pending revocation FIRST so failed sign-out revocation
-  // cannot clear the revocation latch even when runtime.reason === 'signed-out'.
-  const snapshotRevoked = Boolean(snap.pendingRevocation)
-    || REVOCATION_REASON_CODES.has(snap.issue?.reasonCode ?? '');
-  if (snapshotRevoked) {
-    return resetViewState(prev, { revoked: true, reason: 'revoked' });
-  }
+  if (snap.revoked) return applyRevoked(prev);
   if (snap.runtime.status === 'disconnected' && snap.runtime.reason === 'signed-out') {
     return resetViewState(prev, { revoked: false, reason: 'signed-out' });
   }
@@ -164,34 +141,15 @@ export function applySnapshot(
   if (snap.runtime.status === 'disconnected' && snap.runtime.reason === 'manual-disconnect') {
     return resetViewState(prev, { revoked: false, reason: 'manual-disconnect' });
   }
-  if (snap.runtime.status === 'connected') {
-    const scope = liveScope ?? snap.runtime.scope;
-    const viewKey = resolveStableViewKey(null, snap, scope);
-    if (!viewKey) {
-      return resetViewState(prev, { revoked: false, reason: 'connected' });
-    }
-    return commit(prev, {
-      scope,
-      viewKey,
-      revoked: false,
-      retained: false,
-      reason: 'connected',
-      resetSeq: prev.resetSeq,
-    });
-  }
-  if (prev.revoked) {
-    return resetViewState(prev, { revoked: true, reason: 'revoked' });
-  }
-  const retainedViewKey = resolveStableViewKey(null, snap, snap.webView?.scope ?? null);
-  if (snap.webView && retainedViewKey) {
-    return commit(prev, {
-      scope: snap.webView.scope ?? null,
-      viewKey: retainedViewKey,
-      revoked: false,
-      retained: snap.webView.scope === null,
-      reason: snap.webView.scope === null ? 'transient-disconnect' : prev.reason,
-      resetSeq: prev.resetSeq,
-    });
-  }
-  return resetViewState(prev, { revoked: false, reason: prev.reason });
+  if (!snap.view) return resetViewState(prev, { revoked: false, reason: prev.reason });
+  const { scope, viewKey } = snap.view;
+  if (!scope && prev.revoked) return prev;
+  return commit(prev, {
+    scope,
+    viewKey,
+    revoked: false,
+    retained: scope === null,
+    reason: scope ? 'connected' : 'transient-disconnect',
+    resetSeq: prev.resetSeq,
+  });
 }

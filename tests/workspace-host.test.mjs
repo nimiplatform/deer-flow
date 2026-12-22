@@ -10,7 +10,6 @@ import {
   applyScopeChange,
   applySnapshot,
   initialWebSessionState,
-  resolveStableViewKey,
 } from '../src/web-session.ts';
 import { getPublicResearchSample, isGuestSampleMode } from '../src/web-sample.ts';
 
@@ -459,7 +458,7 @@ test('startup prepares the session without opening settings and reuses only the 
   assert.equal(windows.length, 3);
 });
 
-test('web session handles 0.27 retained/reason transitions, explicit signed-out clearing revocation, and cross-account viewKey cleanup', () => {
+test('web session handles retained/reason transitions, explicit signed-out clearing revocation, and cross-account viewKey cleanup', () => {
   const scopeA1 = { viewKey: 'acct-a:conn-1', signal: new AbortController().signal };
   const scopeA2 = { viewKey: 'acct-a:conn-2', signal: new AbortController().signal };
   const scopeB1 = { viewKey: 'acct-b:conn-1', signal: new AbortController().signal };
@@ -499,8 +498,8 @@ test('web session handles 0.27 retained/reason transitions, explicit signed-out 
     runtime: { status: 'disconnected' },
     busy: 'none',
     issue: null,
-    pendingRevocation: false,
-    webView: { viewKey: 'acct-a:view-1', scope: null },
+    revoked: false,
+    view: { viewKey: 'acct-a:view-1', scope: null },
   });
   assert.equal(state.viewKey, 'acct-a:view-1');
   assert.equal(state.retained, true);
@@ -528,8 +527,8 @@ test('web session handles 0.27 retained/reason transitions, explicit signed-out 
     runtime: { status: 'disconnected' },
     busy: 'none',
     issue: null,
-    pendingRevocation: false,
-    webView: { viewKey: 'acct-a:view-1', scope: null },
+    revoked: false,
+    view: { viewKey: 'acct-a:view-1', scope: null },
   });
   assert.equal(state.revoked, true);
   assert.equal(state.viewKey, 'signed-out-1');
@@ -554,8 +553,8 @@ test('web session handles 0.27 retained/reason transitions, explicit signed-out 
     runtime: { status: 'disconnected', reason: 'signed-out' },
     busy: 'none',
     issue: null,
-    pendingRevocation: false,
-    webView: null,
+    revoked: false,
+    view: null,
   });
   assert.equal(state.revoked, false);
   assert.equal(state.reason, 'signed-out');
@@ -593,8 +592,8 @@ test('web session handles 0.27 retained/reason transitions, explicit signed-out 
     runtime: { status: 'disconnected', reason: 'signed-out' },
     busy: 'none',
     issue: null,
-    pendingRevocation: false,
-    webView: null,
+    revoked: false,
+    view: null,
   });
   assert.equal(state.scope, null);
   assert.equal(state.revoked, false);
@@ -602,74 +601,75 @@ test('web session handles 0.27 retained/reason transitions, explicit signed-out 
   assert.equal(state.reason, 'signed-out');
   assert.equal(state.viewKey, 'signed-out-2');
 
-  // 7. pendingRevocation / revocation reasonCode MUST win even when runtime.reason === 'signed-out'
+  // 7. Revocation takes precedence even when runtime.reason === 'signed-out'
   state = applySnapshot(state, {
     identity: { status: 'signed-out' },
     runtime: { status: 'disconnected', reason: 'signed-out' },
     busy: 'none',
     issue: null,
     pendingRevocation: true,
-    webView: null,
+    revoked: true,
+    view: null,
   });
   assert.equal(state.revoked, true);
   assert.equal(state.reason, 'revoked');
 
-  state = applySnapshot(state, {
-    identity: { status: 'signed-out' },
-    runtime: { status: 'disconnected', reason: 'signed-out' },
-    busy: 'none',
-    issue: { area: 'runtime', message: 'Paused', reasonCode: 'RUNTIME_CLIENT_SOURCE_PAUSED' },
-    pendingRevocation: false,
-    webView: null,
-  });
-  assert.equal(state.revoked, true);
-  assert.equal(state.reason, 'revoked');
-
-  // Once pendingRevocation clears on explicit signed-out, revocation latch clears cleanly
-  state = applySnapshot(state, {
+  state = applySnapshot(initialWebSessionState(), {
     identity: { status: 'signed-out' },
     runtime: { status: 'disconnected', reason: 'signed-out' },
     busy: 'none',
     issue: null,
     pendingRevocation: false,
-    webView: null,
+    revoked: true,
+    view: null,
+  });
+  assert.equal(state.revoked, true);
+  assert.equal(state.reason, 'revoked');
+
+  // Clean sign-out ends the locked state
+  state = applySnapshot(state, {
+    identity: { status: 'signed-out' },
+    runtime: { status: 'disconnected', reason: 'signed-out' },
+    busy: 'none',
+    issue: null,
+    revoked: false,
+    view: null,
   });
   assert.equal(state.revoked, false);
   assert.equal(state.reason, 'signed-out');
 
-  // 8. Unified resolveStableViewKey keeps Desktop (webView === null) identical across scope-change + same-tick state-change
+  // 8. Desktop keeps its view across scope-change + same-tick state-change
   const desktopScope = { viewKey: 'connection-9', signal: new AbortController().signal };
   const desktopSnapshot = {
     identity: { status: 'signed-in', user: null, viewKey: 'identity-3', signal: desktopScope.signal },
     runtime: { status: 'connected', scope: desktopScope },
     busy: 'none',
     issue: null,
-    pendingRevocation: false,
-    webView: null,
+    revoked: false,
+    view: { viewKey: desktopScope.viewKey, scope: desktopScope },
   };
-  assert.equal(resolveStableViewKey(desktopScope.viewKey, desktopSnapshot, desktopScope), 'connection-9');
-  assert.equal(resolveStableViewKey(null, desktopSnapshot, desktopScope), 'connection-9');
   let desktopState = applyScopeChange(
     initialWebSessionState(),
     { scope: desktopScope, viewKey: desktopScope.viewKey, retained: false, reason: 'connected' },
     desktopSnapshot,
   );
-  const afterSameTickSnapshot = applySnapshot(desktopState, desktopSnapshot, desktopScope);
+  const afterSameTickSnapshot = applySnapshot(desktopState, desktopSnapshot);
   assert.equal(afterSameTickSnapshot, desktopState);
   assert.equal(afterSameTickSnapshot.viewKey, 'connection-9');
 
-  // Web resolveStableViewKey prefers webView.viewKey over connection-* and never uses identity-*
+  // Web uses its stable view key across connections
   const webScope = { viewKey: 'connection-10', signal: new AbortController().signal };
   const webSnapshot = {
     identity: { status: 'signed-in', user: null, viewKey: 'identity-4', signal: webScope.signal },
     runtime: { status: 'connected', scope: webScope },
     busy: 'none',
     issue: null,
-    pendingRevocation: false,
-    webView: { viewKey: 'web-4-1', scope: webScope },
+    revoked: false,
+    view: { viewKey: 'web-4-1', scope: webScope },
   };
-  assert.equal(resolveStableViewKey('web-4-1', webSnapshot, webScope), 'web-4-1');
-  assert.equal(resolveStableViewKey(null, webSnapshot, webScope), 'web-4-1');
+  const stateFromWeb = applySnapshot(initialWebSessionState(), webSnapshot);
+  assert.equal(stateFromWeb.viewKey, 'web-4-1');
+  assert.equal(stateFromWeb.scope, webScope);
 });
 
 test('guest sample mode serves a public research sample with citations before sign-in and yields to personal workspace', () => {

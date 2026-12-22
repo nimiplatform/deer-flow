@@ -30,7 +30,7 @@ function WebAppFrame() {
         const slots = element.bootstrap.aiSlots;
         if (slots) element.setDeclaredSlots(modelLabels(slots, language));
         const onSnapshot = () => {
-          setSession((prev) => applySnapshot(prev, element.snapshot, element.scope));
+          setSession((prev) => applySnapshot(prev, element.snapshot));
         };
         const onScopeChange = (event: NimiShellEvents['nimi:scope-change']) => {
           setSession((prev) => applyScopeChange(prev, event.detail, element.snapshot));

@@ -1,3 +1,7 @@
+# DeerFlow 2.3.1 for Nimi
+
+- The Web workspace now distinguishes a temporary PC interruption from losing access to the current account.
+
 # DeerFlow 2.3.0 for Nimi
 
 - Open the DeerFlow workspace on Windows and link your DeerFlow account to the current Nimi account.
