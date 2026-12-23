@@ -26,6 +26,15 @@ installed release's user-supplied values and preserve the database credentials
 and the app's credential encryption key. See the
 [Helm uninstall instructions](../../deploy/helm/deer-flow/README.md#uninstall).
 
+## Nimi desktop on Windows
+
+Run `pnpm exec nimi-app build --target windows-x86_64 --production` from the repository root.
+The packager copies the packages traced by Next.js into the workspace's own
+`node_modules`. Copying pnpm links as ordinary folders leaves dependencies such
+as `@next/env` out of reach when the sign-in page starts.
+The build loads the packaged server modules before you run
+`pnpm exec nimi-app pack --target windows-x86_64 --production`.
+
 ## Option 1: Docker (Recommended)
 
 Requires Docker Desktop / Docker Engine and **Docker Compose v2.24+**

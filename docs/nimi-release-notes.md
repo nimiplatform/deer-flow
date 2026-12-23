@@ -1,3 +1,7 @@
+# DeerFlow 2.3.2 for Nimi
+
+- Fixed a Windows packaging issue that prevented the DeerFlow sign-in page from opening when you started the workspace.
+
 # DeerFlow 2.3.1 for Nimi
 
 - The Web workspace now distinguishes a temporary PC interruption from losing access to the current account.

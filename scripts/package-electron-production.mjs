@@ -1,5 +1,5 @@
-import { spawn } from 'node:child_process';
-import { copyFile, cp, mkdir, mkdtemp, open, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { execFileSync, spawn } from 'node:child_process';
+import { copyFile, cp, glob, lstat, mkdir, mkdtemp, open, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -140,7 +140,22 @@ try {
     child.once('exit', code => code === 0 ? resolve() : reject(new Error('DeerFlow Python staging failed: ' + code)));
   });
   const renderer = path.join(resources, 'renderer');
-  await cp(path.join(appRoot, 'frontend/.next-nimi-package/standalone'), renderer, { recursive: true, dereference: true });
+  const standalone = path.join(appRoot, 'frontend/.next-nimi-package/standalone');
+  const modules = path.join(standalone, 'node_modules');
+  await cp(standalone, renderer, { recursive: true, filter: source => source !== modules });
+  // Dereferencing pnpm's next link alone strands its dependencies in the virtual store.
+  // Copy each traced package once and reject collisions instead of choosing a version.
+  const store = path.join(modules, '.pnpm');
+  for (const entry of await readdir(store)) {
+    const directory = path.join(store, entry, 'node_modules');
+    for await (const name of glob(['[!@]*', '@*/*'], { cwd: directory })) {
+      const source = path.join(directory, name);
+      if (!(await lstat(source)).isDirectory()) continue;
+      await cp(source, path.join(renderer, 'node_modules', name), {
+        recursive: true, force: false, errorOnExist: true,
+      });
+    }
+  }
   await cp(path.join(appRoot, 'frontend/.next-nimi-package/static'), path.join(renderer, '.next-nimi-package/static'), { recursive: true });
   await cp(path.join(appRoot, 'frontend/public'), path.join(renderer, 'public'), { recursive: true });
 
@@ -201,6 +216,12 @@ try {
     ? path.join(expectedPackageRoot, `${APP_EXECUTABLE_NAME}.app`, 'Contents', 'Resources')
     : path.join(expectedPackageRoot, 'resources');
   await assertCleanAppBundle(resourcesRoot);
+  execFileSync(process.execPath, [path.join(appRoot, 'tests/packaged-renderer.mjs')], {
+    cwd: path.join(resourcesRoot, 'deerflow', 'renderer'),
+    env: { ...process.env, NODE_ENV: 'production', NEXT_TELEMETRY_DISABLED: '1' },
+    stdio: 'inherit',
+    windowsHide: true,
+  });
   packageCompleted = true;
   process.stdout.write(`[nimi-app] Electron production package: ${expectedPackageRoot}\n`);
 } finally {
