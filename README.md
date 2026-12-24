@@ -1,3 +1,6 @@
+> **Unofficial adaptation maintained by Nimi** · [Upstream bytedance/deer-flow](https://github.com/bytedance/deer-flow) · [Report issues with this version to Nimi](https://github.com/nimiplatform/nimi/issues)
+> [No upstream endorsement is implied. Upstream maintainers can take over or request removal even where the license permits continued use.](https://github.com/nimiplatform/nimi/blob/main/OPEN_SOURCE_ADAPTATIONS.md) · [ecosystem@nimi.ai](mailto:ecosystem@nimi.ai)
+
 English | [中文](README_zh.md) | [日本語](README_ja.md) | [Français](README_fr.md) | [Русский](README_ru.md) | [Português](README_pt.md) | [한국어](README_ko.md)
 
 [![Python](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)](backend/pyproject.toml)

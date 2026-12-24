@@ -78,7 +78,7 @@ metadata:
   author: Bytedance Ltd. and/or its affiliates and DeerFlow Authors
   icon: assets/nimi/icon.png
   homepage_url: https://github.com/nimiplatform/deer-flow
-  support_url: https://github.com/nimiplatform/deer-flow/issues
+  support_url: https://github.com/nimiplatform/nimi/issues
   release_notes: docs/nimi-release-notes.md
   storefront:
     schema_version: 2

@@ -23,4 +23,4 @@ DeerFlow 在主 PC 保存账号、项目、SQLite 会话记录、上传文件和
 
 本机模型在 PC 上处理请求。选择云端模型时，相关提示词、附件或音频可能发送给所选服务，并可能产生费用。使用前请核对转写、计算和生成文件。首次从网页连接时，主 PC 需已关联工作区并在 Nimi Home 中允许访问。
 
-DeerFlow 采用 MIT 许可，版权归 Bytedance Ltd. 及其关联方和 DeerFlow Authors 所有。[帮助与问题反馈](https://github.com/nimiplatform/deer-flow/issues)
+DeerFlow 采用 MIT 许可，版权归 Bytedance Ltd. 及其关联方和 DeerFlow Authors 所有。[帮助与问题反馈](https://github.com/nimiplatform/nimi/issues)

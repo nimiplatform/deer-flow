@@ -23,4 +23,4 @@ Linking creates a revocable DeerFlow access token. The PC encrypts it with Windo
 
 Local model selections process requests on the PC. Cloud selections can send prompts, attachments or audio to the configured service and may incur charges. Review transcripts, calculations and generated files before using them. A first web connection requires the linked workspace and permission in Nimi Home.
 
-DeerFlow is distributed under the MIT License. Copyright Bytedance Ltd. and/or its affiliates and DeerFlow Authors. [Help and issue tracker](https://github.com/nimiplatform/deer-flow/issues)
+DeerFlow is distributed under the MIT License. Copyright Bytedance Ltd. and/or its affiliates and DeerFlow Authors. [Help and issue tracker](https://github.com/nimiplatform/nimi/issues)

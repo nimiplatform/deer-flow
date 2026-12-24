@@ -1,3 +1,6 @@
+> **Nimi 独立维护的非官方适配** · [原项目 bytedance/deer-flow](https://github.com/bytedance/deer-flow) · [向 Nimi 反馈本版问题](https://github.com/nimiplatform/nimi/issues)
+> [本版不代表原项目方背书。欢迎接续维护，即使许可允许继续使用也可要求撤下](https://github.com/nimiplatform/nimi/blob/main/OPEN_SOURCE_ADAPTATIONS.zh-CN.md) · [ecosystem@nimi.ai](mailto:ecosystem@nimi.ai)
+
 # 🦌 DeerFlow - 2.0
 
 [English](./README.md) | 中文 | [日本語](./README_ja.md) | [Français](./README_fr.md) | [Русский](./README_ru.md) | [Português](./README_pt.md) | [한국어](./README_ko.md)
